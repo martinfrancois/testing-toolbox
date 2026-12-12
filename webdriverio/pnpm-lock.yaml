@@ -39,8 +39,8 @@ importers:
         specifier: 10.2.0
         version: 10.2.0(expect-webdriverio@8.1.0(@wdio/types@10.2.0)(webdriverio@10.2.0(bare-buffer@3.7.4)(supports-color@7.2.0)))(supports-color@7.2.0)(webdriverio@10.2.0(bare-buffer@3.7.4)(supports-color@7.2.0))
       allure-commandline:
-        specifier: 2.46.1
-        version: 2.46.1
+        specifier: 2.46.2
+        version: 2.46.2
       cpy-cli:
         specifier: 7.0.0
         version: 7.0.0
@@ -742,8 +742,8 @@ packages:
     resolution: {integrity: sha512-TQf59BsZnytt8GdJKLPfUZ54g/iaUL2OWDSFCCvMOhsHduDQxO8xC4PNeyIkVcA5KwL2phPSv0douC0fgWzmnA==}
     engines: {node: '>= 20'}
 
-  allure-commandline@2.46.1:
-    resolution: {integrity: sha512-4HTxbXR9D2+cJV9z4MO/IUa7sfYiLLXBP3/4MWSqC63ey55wBMvXAk83yZYwJ2t+jKU1Z7QW6LgCUx0BhPy9EQ==}
+  allure-commandline@2.46.2:
+    resolution: {integrity: sha512-kzC9ZpKihGwRPOZoJNNxoXUouGShDsC+IH646fMLfdLL3cLHJDw4nvjIyces1+7tnIL2noCTz268IA70QNm/7g==}
     hasBin: true
 
   allure-js-commons@3.16.0:
@@ -2804,7 +2804,7 @@ snapshots:
 
   agent-base@9.0.0: {}
 
-  allure-commandline@2.46.1: {}
+  allure-commandline@2.46.2: {}
 
   allure-js-commons@3.16.0:
     dependencies:
