@@ -1,6 +1,4 @@
-// wdio-video-reporter publishes declarations but omits them from its package exports.
-// @ts-expect-error TypeScript cannot resolve those declarations until the package fixes its exports.
-import video from 'wdio-video-reporter';
+import video from '@wdio/video-reporter';
 import {addAttachment} from "@wdio/allure-reporter";
 
 export const config: WebdriverIO.Config = {
@@ -55,9 +53,6 @@ export const config: WebdriverIO.Config = {
         ...(process.env.WDIO_HEADLESS === 'true' ? {
             'goog:chromeOptions': {args: ['--headless=new']},
         } : {}),
-        // wdio-video-reporter 6.2.0 does not await its final BiDi screenshot.
-        // See .docs/research/webdriverio-video-recording.md.
-        'wdio:enforceWebDriverClassic': true,
     }],
 
     //

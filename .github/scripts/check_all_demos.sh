@@ -803,6 +803,19 @@ print(f"Verified Allure Flaky mark with history: {passes} passed, {failures} fai
 PY
 }
 
+prepare_ffmpeg() {
+    if [[ -z "${FFMPEG_PATH:-}" ]] && ! command_exists ffmpeg; then
+        if command_exists brew; then
+            brew install ffmpeg || return 1
+        elif command_exists mise; then
+            local binary
+            binary="$(mise exec ffmpeg@latest -- which ffmpeg)" || return 1
+            export FFMPEG_PATH="$binary"
+        fi
+    fi
+    "${FFMPEG_PATH:-ffmpeg}" -version >/dev/null 2>&1
+}
+
 run_webdriverio() {
     local report_dir="$repo_root/webdriverio/allure-report"
     local report="$report_dir/index.html"
@@ -822,6 +835,11 @@ run_webdriverio() {
     fi
     if ! command_exists pnpm || ! command_exists java || ! command_exists python3; then
         reason "pnpm, Java, or python3 is unavailable"
+        return
+    fi
+
+    if ! prepare_ffmpeg; then
+        reason "install FFmpeg for the WebdriverIO video reporter or set FFMPEG_PATH to its executable"
         return
     fi
 
@@ -886,18 +904,13 @@ run_webdriverio() {
         return
     fi
 
-    local video_source ffmpeg
+    local video_source
     video_source="$(failed_video_source)"
     if [[ -z "$video_source" || ! -s "$repo_root/webdriverio/_results_/allure-raw/$video_source" ]]; then
         reason "the deliberate WebDriverIO failure has no video attachment"
         return
     fi
-    # ffmpeg belongs to the video reporter, so let Node resolve it instead of
-    # guessing a path inside node_modules.
-    ffmpeg="$(cd "$repo_root/webdriverio" && node -e \
-        "const {createRequire} = require('node:module'); console.log(createRequire(require.resolve('wdio-video-reporter'))('@ffmpeg-installer/ffmpeg').path)" \
-        2>/dev/null)"
-    if [[ -z "$ffmpeg" ]] || ! "$ffmpeg" -v error \
+    if ! "${FFMPEG_PATH:-ffmpeg}" -v error -xerror \
         -i "$repo_root/webdriverio/_results_/allure-raw/$video_source" -f null -; then
         reason "the deliberate failure's video is not playable"
         return

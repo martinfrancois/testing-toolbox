@@ -189,9 +189,8 @@ jobs:
       # that an update moved outside the range another package names as its peer.
       - name: Check peer dependencies
         run: pnpm peers check
-      # Fails once @wdio/video-reporter can replace the overrides in pnpm-workspace.yaml.
-      - name: Check the video reporter workaround is still needed
-        run: python3 ../.github/scripts/check_video_reporter_workaround.py
+      - name: Install FFmpeg for the video reporter
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       # WebdriverIO strips the types from the specs without checking them, so only
       # tsc notices when a types package such as @types/jasmine no longer fits.
       - name: Check the types
@@ -269,10 +268,7 @@ jobs:
           video_source=$(jq -r 'select(.name == "should login with valid credentials failing") | (.attachments[]?, .steps[]?.attachments[]?) | select(.type == "video/webm") | .source' _results_/allure-raw/*-result.json | head -n 1)
           test -n "$video_source"
           test -s "_results_/allure-raw/$video_source"
-          # ffmpeg belongs to the video reporter, so let Node resolve it instead of
-          # guessing a path inside node_modules.
-          ffmpeg=$(node -e "const {createRequire} = require('node:module'); console.log(createRequire(require.resolve('wdio-video-reporter'))('@ffmpeg-installer/ffmpeg').path)")
-          "$ffmpeg" -v error -i "_results_/allure-raw/$video_source" -f null -
+          ffmpeg -v error -xerror -i "_results_/allure-raw/$video_source" -f null -
       - name: Check the Allure report was generated
         run: test -f allure-report/index.html
       - name: Check the presentation report marks the random test as flaky

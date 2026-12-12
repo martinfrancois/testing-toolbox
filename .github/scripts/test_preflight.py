@@ -335,6 +335,7 @@ set --
 source "$preflight_script"
 repo_root="$fixture"
 temp_root="$fixture"
+prepare_ffmpeg() { :; }
 pnpm() {
     printf 'WDIO_HEADLESS=%s\n' "${WDIO_HEADLESS-unset}"
     echo "Simulated launcher failure" >&2
