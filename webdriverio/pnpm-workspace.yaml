@@ -1,12 +1,4 @@
 allowBuilds:
-  '@ffmpeg-installer/darwin-arm64': true
-  '@ffmpeg-installer/darwin-x64': true
-  '@ffmpeg-installer/linux-arm': true
-  '@ffmpeg-installer/linux-arm64': true
-  '@ffmpeg-installer/linux-ia32': true
-  '@ffmpeg-installer/linux-x64': true
-  '@ffmpeg-installer/win32-ia32': true
-  '@ffmpeg-installer/win32-x64': true
   edgedriver: false
   esbuild: false
   geckodriver: false
@@ -31,11 +23,3 @@ minimumReleaseAgeIgnoreMissingTime: false
 # package.json. CI installs that version with pnpm/action-setup, and locally
 # Corepack has to provide it.
 pmOnFail: ignore
-
-# wdio-video-reporter 6.2.0 only accepts WebdriverIO 9; drop once @wdio/video-reporter is on npm, see https://github.com/martinfrancois/testing-toolbox/issues/69
-overrides:
-  'wdio-video-reporter>@wdio/allure-reporter': 10.1.0
-  'wdio-video-reporter>@wdio/globals': 10.1.0
-  'wdio-video-reporter>@wdio/logger': 10.1.0
-  'wdio-video-reporter>@wdio/reporter': 10.1.0
-  'wdio-video-reporter>@wdio/types': 10.1.0

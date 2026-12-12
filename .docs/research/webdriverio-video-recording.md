@@ -1,10 +1,12 @@
 # WebdriverIO video recording
 
-Research date: 2026-09-02
+## Current setup
 
-## Recommendation
+The Jasmine demo uses [`@wdio/video-reporter`](https://github.com/webdriverio/webdriverio/tree/v10.2.0/packages/wdio-video-reporter) with WebDriver BiDi and `saveAllVideos: false`. The reporter uses the system FFmpeg to encode WebM. On December 12, 2026, I ran the suite with WebdriverIO 10.2.0 and Chrome 159 on Linux. Chrome took screenshots over BiDi. FFmpeg decoded the deliberate failure's video and the passing login test had no video attachment. Neither `DEP0190` nor `UND_ERR_SOCKET` appeared in those runs.
 
-Keep `wdio-video-reporter` for this repository, with `saveAllVideos: false` and WebDriver Classic forced. This is the smallest working configuration for the existing Jasmine suite and its Allure report. Remove the Classic fallback after the reporter fixes its BiDi promise ordering or after WebdriverIO's first-party DevTools service supports this suite's Jasmine hooks.
+## Earlier investigation
+
+The rest of this note records the September 2, 2026 comparison, before the official reporter shipped.
 
 For a Mocha or Cucumber suite, prefer WebdriverIO's maintained `@wdio/devtools-service` with trace mode and per-test, failure-only retention. It keeps WebDriver BiDi enabled, records a continuous Chrome screencast through CDP, attaches each retained video to its Allure test automatically, and avoids saving videos for passing tests.
 
@@ -28,7 +30,7 @@ Chrome, Chromium, and Edge push frames through CDP, which WebdriverIO says does 
 
 The package is actively released in the WebdriverIO-owned repository. Its current package metadata accepts `webdriverio` version 9.19.1 or later and `@wdio/allure-reporter` version 9. [package metadata](https://github.com/webdriverio/devtools/blob/main/packages/service/package.json)
 
-## Why the current workaround exists
+## Why the demo used WebDriver Classic
 
 WebdriverIO 9 attempts to establish a WebDriver BiDi session by default. `wdio:enforceWebDriverClassic` is its supported opt-out, but enabling it removes the BiDi features that WebdriverIO 9 normally provides. It is a compatibility workaround, not the preferred steady-state configuration. [WebdriverIO 9 release notes](https://webdriver.io/blog/2024/08/15/webdriverio-v9-release/#new-features), [capability reference](https://webdriver.io/docs/capabilities/#wdioenforcewebdriverclassic)
 

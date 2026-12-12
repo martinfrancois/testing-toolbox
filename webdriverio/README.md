@@ -3,6 +3,9 @@
 ## Requirements
 
 - Node.js v26 LTS
+- pnpm
+- Java for Allure
+- [FFmpeg](https://ffmpeg.org/download.html) with the VP9 encoder `libvpx-vp9`. Put `ffmpeg` on your PATH or set `FFMPEG_PATH` to the absolute path of the executable.
 
 ## Documentation
 
