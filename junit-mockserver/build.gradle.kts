@@ -26,7 +26,8 @@ dependencies {
     testImplementation("org.slf4j:slf4j-jdk14:2.0.20")
 
     constraints {
-        // MockServer brings Jackson 3.2.1 with known CVEs; drop once it brings 3.2.3, see https://github.com/martinfrancois/testing-toolbox/issues/70
+        // Keep the Jackson security fixes until MockServer brings this BOM version or newer
+        // for both jackson-core and jackson-databind. See https://github.com/martinfrancois/testing-toolbox/issues/70
         testImplementation("tools.jackson:jackson-bom:3.2.4")
     }
 }
