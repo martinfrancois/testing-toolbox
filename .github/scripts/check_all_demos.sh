@@ -676,7 +676,7 @@ prepare_artillery_tools() {
     hash -r
     if [[ "$offline" == false ]]; then
         # These HTTP scenarios need no browser downloads or native build hooks.
-        if ! pnpm add -g --ignore-scripts artillery@2.0.34 @mockoon/cli@9.10.0; then
+        if ! pnpm add -g --ignore-scripts artillery@2.0.34 @mockoon/cli@9.11.0; then
             setup_problem "pnpm could not install global Artillery and Mockoon CLI"
         fi
     fi
