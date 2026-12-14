@@ -4,6 +4,7 @@ import json
 import os
 import time
 
+from check_results import read_artillery
 from preflight_history import recent_runs, render
 from pathlib import Path
 import subprocess
@@ -18,6 +19,14 @@ class PreflightTest(unittest.TestCase):
             shell, "-c", 'preflight_script="$1"; shift; source "$preflight_script"; ' + body,
             "test-preflight", str(script), *map(str, args),
         ], capture_output=True, text=True, timeout=30)
+
+    def test_artillery_rejects_one_missing_route_among_successful_responses(self):
+        counters = {"http.requests": 3, "http.codes.200": 2, "http.codes.404": 1}
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "results.json"
+            report.write_text(json.dumps({"aggregate": {"counters": counters}}))
+            failures = [result for result in read_artillery(report) if result.status == "failed"]
+            self.assertEqual(len(failures), 1)
 
     def test_gradle_launcher_failure_cannot_reuse_results(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -201,7 +210,7 @@ bootstrap_nvm
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "bin").mkdir()
-            for name in ("artillery", "json-server"):
+            for name in ("artillery", "mockoon-cli"):
                 cli = root / "bin" / name
                 cli.write_text("#!/bin/sh\necho ready\n")
                 cli.chmod(0o755)
@@ -230,14 +239,14 @@ export PNPM_HOME={str(root)!r}
 offline=false
 pnpm() {{ printf '%s\\n' "$@" >"$PNPM_HOME/install-args"; }}
 artillery() {{ return 0; }}
-json-server() {{ return 0; }}
+mockoon-cli() {{ return 0; }}
 prepare_artillery_tools
 [[ ${{#setup_problems[@]}} -eq 0 ]]
 ''')
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             args = (root / "install-args").read_text().splitlines()
             self.assertEqual(args[:3], ["add", "-g", "--ignore-scripts"])
-            self.assertEqual({arg.split("@")[0] for arg in args[3:]}, {"artillery", "json-server"})
+            self.assertEqual({arg.rsplit("@", 1)[0] for arg in args[3:]}, {"artillery", "@mockoon/cli"})
 
     def test_pumba_uses_daemon_socket_override(self):
         script = Path(__file__).with_name("check_all_demos.sh")

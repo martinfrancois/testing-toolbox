@@ -89,9 +89,11 @@ def read_artillery(path):
     with open(path, encoding="utf-8") as handle:
         counters = json.load(handle).get("aggregate", {}).get("counters", {})
     errors = {key: value for key, value in counters.items() if key.startswith("errors.")}
+    requests = counters.get("http.requests", 0)
+    successful = counters.get("http.codes.200", 0)
     checks = [
-        ("requests were sent", counters.get("http.requests", 0) > 0, f"http.requests={counters.get('http.requests', 0)}"),
-        ("responses were HTTP 200", counters.get("http.codes.200", 0) > 0, f"http.codes.200={counters.get('http.codes.200', 0)}"),
+        ("requests were sent", requests > 0, f"http.requests={requests}"),
+        ("responses were HTTP 200", successful == requests, f"{successful} of {requests} returned HTTP 200"),
         ("no virtual user failed", counters.get("vusers.failed", 0) == 0, f"vusers.failed={counters.get('vusers.failed', 0)}"),
         ("no errors were counted", not errors, f"errors={errors}"),
     ]
