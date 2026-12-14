@@ -4,6 +4,7 @@ import json
 import os
 import time
 
+from check_results import read_artillery
 from preflight_history import recent_runs, render
 from pathlib import Path
 import subprocess
@@ -18,6 +19,14 @@ class PreflightTest(unittest.TestCase):
             shell, "-c", 'preflight_script="$1"; shift; source "$preflight_script"; ' + body,
             "test-preflight", str(script), *map(str, args),
         ], capture_output=True, text=True, timeout=30)
+
+    def test_artillery_rejects_one_missing_route_among_successful_responses(self):
+        counters = {"http.requests": 3, "http.codes.200": 2, "http.codes.404": 1}
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "results.json"
+            report.write_text(json.dumps({"aggregate": {"counters": counters}}))
+            failures = [result for result in read_artillery(report) if result.status == "failed"]
+            self.assertEqual(len(failures), 1)
 
     def test_gradle_launcher_failure_cannot_reuse_results(self):
         with tempfile.TemporaryDirectory() as directory:
