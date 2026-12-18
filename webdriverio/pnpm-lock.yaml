@@ -748,8 +748,8 @@ packages:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
     engines: {node: '>=6.5'}
 
-  acorn@8.19.1:
-    resolution: {integrity: sha512-mInUbZ0iZgx5X8kwOZ+LK7J5K/B4Ykb9KSZ63JVNFtbyFH2k7yj+dsjntynqwms6O3q9ck37mK22aDRoqi7+KA==}
+  acorn@8.19.2:
+    resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
@@ -2708,7 +2708,7 @@ snapshots:
       '@wdio/snapshot': 10.2.0(supports-color@7.2.0)(webdriverio@10.2.0(bare-buffer@3.7.4)(supports-color@7.2.0))
       '@wdio/types': 10.2.0
       '@wdio/utils': 10.2.0(supports-color@7.2.0)
-      acorn: 8.19.1
+      acorn: 8.19.2
       get-port: 7.2.0
       image-size: 2.3.0
       picomatch: 4.0.7
@@ -2793,7 +2793,7 @@ snapshots:
     dependencies:
       event-target-shim: 5.0.1
 
-  acorn@8.19.1: {}
+  acorn@8.19.2: {}
 
   agent-base@9.0.0: {}
 
