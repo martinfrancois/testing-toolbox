@@ -617,7 +617,7 @@ prepare_docker_images() {
     cache_image "alpine:3.25.0" || true
     cache_image "gaiaadm/pumba:1.6.0" || true
     cache_image "$pumba_nettools_image" || true
-    cache_image "redis:8.12.1-alpine" || true
+    cache_image "redis:8.12.2-alpine" || true
     cache_image "ghcr.io/shopify/toxiproxy:2.12.0" || true
 
     local client_image="testing-toolbox/pumba-client:3.25.0"
