@@ -257,6 +257,16 @@
       "addLabels": [
         "major update"
       ]
+    },
+    {
+      "description": "Artifacts in org.apache.* groups wait 10 days instead of 7. Renovate dates a Maven release by the Last-Modified time of its POM on Maven Central, which for Apache projects is the upload to Apache's staging repository before the release vote. The vote normally runs at least 72 hours, so 7 days from that date is only about 4 days after the release. Security updates still skip the wait through vulnerabilityAlerts.",
+      "matchDatasources": [
+        "maven"
+      ],
+      "matchPackageNames": [
+        "org.apache.**"
+      ],
+      "minimumReleaseAge": "10 days"
     }
   ]
 }
