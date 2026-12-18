@@ -16,8 +16,8 @@ java {
 }
 
 dependencies {
-    implementation("com.fasterxml.jackson.core:jackson-core:2.23.0")
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
+    implementation("com.fasterxml.jackson.core:jackson-core:2.23.1")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -28,7 +28,7 @@ dependencies {
     constraints {
         // Keep the Jackson security fixes until MockServer brings this BOM version or newer
         // for both jackson-core and jackson-databind. See https://github.com/martinfrancois/testing-toolbox/issues/70
-        testImplementation("tools.jackson:jackson-bom:3.3.0")
+        testImplementation("tools.jackson:jackson-bom:3.3.1")
     }
 }
 
