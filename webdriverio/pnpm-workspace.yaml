@@ -30,3 +30,8 @@ overrides:
   'minimatch@>=7 <11.0.8': 11.0.12
   'css-what@6': 8.1.0
   'encoding-sniffer@0.2': 1.0.2
+
+minimumReleaseAgeExclude:
+  # GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w: ws 8.23.4 fixes two denial-of-service bugs.
+  # WebdriverIO reaches ws through webdriver. Remove this exception on 2026-12-25.
+  - ws@8.23.4
