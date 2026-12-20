@@ -6,7 +6,7 @@ settings:
 
 overrides:
   glob@>=10 <14.0.6: 15.0.3
-  minimatch@>=7 <11.0.8: 11.0.12
+  minimatch@>=7 <11.0.8: 11.0.13
 
 importers:
 
@@ -1247,6 +1247,10 @@ packages:
 
   minimatch@11.0.12:
     resolution: {integrity: sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==}
+    engines: {node: 20 || >=22}
+
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
     engines: {node: 20 || >=22}
 
   ms@2.1.3:
@@ -2836,6 +2840,11 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.1.4
 
+  minimatch@11.0.13:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.1.4
+
   ms@2.1.3: {}
 
   napi-postinstall@0.3.8: {}
@@ -2977,7 +2986,7 @@ snapshots:
     dependencies:
       '@istanbuljs/schema': 0.1.6
       glob: 15.0.3
-      minimatch: 11.0.12
+      minimatch: 11.0.13
 
   type-detect@4.0.8: {}
 
