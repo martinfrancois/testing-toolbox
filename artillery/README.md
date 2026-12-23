@@ -12,7 +12,7 @@ https://www.artillery.io/docs/get-started/first-test
 ## Installation
 
 ```bash
-pnpm add -g --ignore-scripts artillery@2.0.34 @mockoon/cli@9.11.0
+pnpm add -g --ignore-scripts artillery@2.0.34 @mockoon/cli@9.12.0
 ```
 
 ## Run from the repository root
