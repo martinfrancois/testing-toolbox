@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  glob@>=10 <14.0.6: 15.0.8
+  glob@>=10 <14.0.6: 15.0.9
   minimatch@>=7 <11.0.8: 11.0.18
   css-what@6: 8.1.0
   encoding-sniffer@0.2: 1.0.2
@@ -1268,6 +1268,10 @@ packages:
     resolution: {integrity: sha512-7VD35dP9lPgD6E8QIlQcFxUv28cu04HE7EsLOzb4fvbJmdy3NazgLGMd+SGrZWjob0ZPYubRz95Am9M7bH/RDQ==}
     engines: {node: 20 || >=22}
 
+  glob@15.0.9:
+    resolution: {integrity: sha512-EhPyXcDQZ2vj4bNPJp4+W69z70+i0WgA5CwgQhvGfJ7liP7r2hFHBC3n9W6eS/dxWqOgvWLHDw26W/PO7LVsAA==}
+    engines: {node: 20 || >=22}
+
   globby@16.2.4:
     resolution: {integrity: sha512-c8B/VNLmxRcmqqenRA9t+9IyOjf9+V6lTxPaUJLqOCONdQkWZ0ETYgX0qbtJqPsgCNusT9MZ5Jeidw8Eb9tn2g==}
     engines: {node: '>=20'}
@@ -1593,6 +1597,10 @@ packages:
 
   minimatch@11.0.18:
     resolution: {integrity: sha512-sL8R+gWZvASkF/qbV/71se5RXpyx5SkNvOZbJUVQX5fHHVnuMKJ5nm3l+pAyr+nlaYuKdRJLikWQDD4w324DvA==}
+    engines: {node: 20 || >=22}
+
+  minimatch@11.0.19:
+    resolution: {integrity: sha512-k74Kq8GIMPEh/ygepGxIYNv/AMT1lf98ckFRB9HnSAkGdEjyXih2Y+kb/jGLU8myZtadZa2ldDunKROH4rEn6Q==}
     engines: {node: 20 || >=22}
 
   mitt@3.0.1:
@@ -2594,7 +2602,7 @@ snapshots:
       '@wdio/types': 10.2.0
       '@wdio/utils': 10.2.0(supports-color@7.2.0)
       deepmerge-ts: 8.0.2
-      glob: 15.0.8
+      glob: 15.0.9
       import-meta-resolve: 4.2.0
       jiti: 2.7.0
     transitivePeerDependencies:
@@ -3375,6 +3383,11 @@ snapshots:
       minimatch: 11.0.18
       path-scurry: 4.1.4
 
+  glob@15.0.9:
+    dependencies:
+      minimatch: 11.0.19
+      path-scurry: 4.1.4
+
   globby@16.2.4:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
@@ -3568,7 +3581,7 @@ snapshots:
   jasmine@6.3.0:
     dependencies:
       '@jasminejs/reporters': 1.1.0
-      glob: 15.0.8
+      glob: 15.0.9
       jasmine-core: 6.3.0
 
   jest-diff@30.5.2:
@@ -3691,6 +3704,11 @@ snapshots:
       picomatch: 2.3.2
 
   minimatch@11.0.18:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.9
+      brace-expansion: 5.1.6
+
+  minimatch@11.0.19:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.9
       brace-expansion: 5.1.6
