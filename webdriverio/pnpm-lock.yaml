@@ -6,7 +6,7 @@ settings:
 
 overrides:
   glob@>=10 <14.0.6: 15.0.9
-  minimatch@>=7 <11.0.8: 11.0.18
+  minimatch@>=7 <11.0.8: 11.0.19
   css-what@6: 8.1.0
   encoding-sniffer@0.2: 1.0.2
 
@@ -2573,7 +2573,7 @@ snapshots:
       lodash.flattendeep: 4.4.0
       lodash.pickby: 4.6.0
       lodash.union: 4.6.0
-      minimatch: 11.0.18
+      minimatch: 11.0.19
       read-package-up: 12.0.0
       tsx: 4.23.16
       webdriverio: 10.2.0(bare-buffer@3.7.4)(supports-color@7.2.0)
@@ -3886,7 +3886,7 @@ snapshots:
 
   readdir-glob@3.0.0:
     dependencies:
-      minimatch: 11.0.18
+      minimatch: 11.0.19
 
   readdirp@5.1.1: {}
 
