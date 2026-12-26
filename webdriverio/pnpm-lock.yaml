@@ -6,7 +6,7 @@ settings:
 
 overrides:
   glob@>=10 <14.0.6: 15.0.8
-  minimatch@>=7 <11.0.8: 11.0.18
+  minimatch@>=7 <11.0.8: 11.0.19
   css-what@6: 8.1.0
   encoding-sniffer@0.2: 1.0.2
 
@@ -1595,6 +1595,10 @@ packages:
     resolution: {integrity: sha512-sL8R+gWZvASkF/qbV/71se5RXpyx5SkNvOZbJUVQX5fHHVnuMKJ5nm3l+pAyr+nlaYuKdRJLikWQDD4w324DvA==}
     engines: {node: 20 || >=22}
 
+  minimatch@11.0.19:
+    resolution: {integrity: sha512-k74Kq8GIMPEh/ygepGxIYNv/AMT1lf98ckFRB9HnSAkGdEjyXih2Y+kb/jGLU8myZtadZa2ldDunKROH4rEn6Q==}
+    engines: {node: 20 || >=22}
+
   mitt@3.0.1:
     resolution: {integrity: sha512-vKivATfr97l2/QBCYAkXYDbrIWPM2IIKEl7YPhjCvKlG3kE2gm+uBo6nEXK3M5/Ffh/FLpKExzOQ3JJoJGFKBw==}
 
@@ -2565,7 +2569,7 @@ snapshots:
       lodash.flattendeep: 4.4.0
       lodash.pickby: 4.6.0
       lodash.union: 4.6.0
-      minimatch: 11.0.18
+      minimatch: 11.0.19
       read-package-up: 12.0.0
       tsx: 4.23.16
       webdriverio: 10.2.0(bare-buffer@3.7.4)(supports-color@7.2.0)
@@ -3695,6 +3699,11 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.9
       brace-expansion: 5.1.6
 
+  minimatch@11.0.19:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.9
+      brace-expansion: 5.1.6
+
   mitt@3.0.1: {}
 
   modern-tar@0.8.7: {}
@@ -3868,7 +3877,7 @@ snapshots:
 
   readdir-glob@3.0.0:
     dependencies:
-      minimatch: 11.0.18
+      minimatch: 11.0.19
 
   readdirp@5.1.1: {}
 
