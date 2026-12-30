@@ -62,16 +62,6 @@ jobs:
           - junit-parameterized
           - junit-pioneer
           - junit-testcontainers-toxiproxy
-        include:
-          # Fails on purpose: the repository says "Smit", the test expects "Smith".
-          - demo: junit-assertj
-            expect-fail: 'PersonRepositoryTest\.getPeopleBornIn::Smith'
-          # The cartesian product finds two bugs in PasswordGenerator: the all-false combination
-          # throws, and the other combinations fail at random because nothing guarantees that
-          # every enabled character class shows up in the password.
-          - demo: junit-pioneer
-            expect-fail: 'alpha = false \| numeric = false \| uppercase = false \| symbols = false::IllegalArgumentException'
-            may-fail: 'PasswordGeneratorTest::must contain|to contain at least one'
     defaults:
       run:
         working-directory: ${{ matrix.demo }}
@@ -88,11 +78,17 @@ jobs:
         run: bash ../.github/scripts/run_gradle_tests.sh
         continue-on-error: true
       - name: Check the results
+        # junit-assertj fails on purpose: the repository says "Smit", the test expects "Smith".
+        # junit-pioneer finds two bugs in PasswordGenerator: the all-false combination throws,
+        # and the other combinations fail at random because nothing guarantees that every
+        # enabled character class shows up in the password.
         env:
-          CHECK_EXPECT_FAIL: ${{ matrix.expect-fail }}
-          CHECK_MAY_FAIL: ${{ matrix.may-fail }}
           GRADLE_TEST_LOG: gradle-test.log
-        run: python3 ../.github/scripts/check_results.py --format gradle --path build/test-results/test --title ${{ matrix.demo }}
+        run: |
+          CHECK_EXPECT_FAIL="$(python3 ../.github/scripts/demo_expectations.py ${{ matrix.demo }} expect-fail)"
+          CHECK_MAY_FAIL="$(python3 ../.github/scripts/demo_expectations.py ${{ matrix.demo }} may-fail)"
+          export CHECK_EXPECT_FAIL CHECK_MAY_FAIL
+          python3 ../.github/scripts/check_results.py --format gradle --path build/test-results/test --title ${{ matrix.demo }}
       # Fails once MockServer brings a fixed Jackson 3 and the constraint in build.gradle.kts can go.
       - name: Check the Jackson constraint is still needed
         if: matrix.demo == 'junit-mockserver'
@@ -136,10 +132,6 @@ jobs:
           - jest-fail-on-console
           - jest-msw
           - jest-parameterized
-        include:
-          # Fails on purpose: the test calls console.error and jest-fail-on-console reports it.
-          - demo: jest-fail-on-console
-            expect-fail: 'should fail on error::console\.error'
     defaults:
       run:
         working-directory: ${{ matrix.demo }}
@@ -163,9 +155,11 @@ jobs:
         run: pnpm test --ci --json --outputFile=jest-results.json
         continue-on-error: true
       - name: Check the results
-        env:
-          CHECK_EXPECT_FAIL: ${{ matrix.expect-fail }}
-        run: python3 ../.github/scripts/check_results.py --format jest --path jest-results.json --title ${{ matrix.demo }}
+        # jest-fail-on-console fails on purpose: the test calls console.error.
+        run: |
+          CHECK_EXPECT_FAIL="$(python3 ../.github/scripts/demo_expectations.py ${{ matrix.demo }} expect-fail)"
+          export CHECK_EXPECT_FAIL
+          python3 ../.github/scripts/check_results.py --format jest --path jest-results.json --title ${{ matrix.demo }}
 
   webdriverio:
     runs-on: ubuntu-latest
@@ -227,15 +221,14 @@ jobs:
           fi
       - name: Seed presentation history
         if: ${{ inputs.presentation_report }}
-        env:
-          CHECK_EXPECT_FAIL: 'should login with valid credentials failing'
-          CHECK_MAY_FAIL: 'should login with valid credentials sometimes::Random failure triggered'
         run: |
+          CHECK_EXPECT_FAIL="$(python3 ../.github/scripts/demo_expectations.py webdriverio expect-fail)"
+          CHECK_MAY_FAIL="$(python3 ../.github/scripts/demo_expectations.py webdriverio may-fail)"
+          export CHECK_EXPECT_FAIL CHECK_MAY_FAIL
           required_each=3
           max_attempts=30
           passes=0
           failures=0
-          marked_flaky=false
 
           for attempt in $(seq 1 "$max_attempts"); do
             ALLURE_BUILD_OFFSET="$attempt" xvfb-run --auto-servernum pnpm test
@@ -249,14 +242,13 @@ jobs:
             esac
 
             echo "Flaky history after attempt $attempt: $passes passed, $failures failed"
-            marked_flaky=$(jq -sr '[.[] | select(.name == "should login with valid credentials sometimes") | .flaky][0] // false' allure-report/data/test-cases/*.json)
-            echo "Allure Flaky mark after attempt $attempt: $marked_flaky"
-            if (( passes >= required_each && failures >= required_each )) && [[ "$marked_flaky" == true ]]; then
+            if (( passes >= required_each && failures >= required_each )) && \
+                python3 ../.github/scripts/check_webdriverio_report.py verify-flaky --report allure-report; then
               break
             fi
           done
 
-          if (( passes < required_each || failures < required_each )) || [[ "$marked_flaky" != true ]]; then
+          if ! python3 ../.github/scripts/check_webdriverio_report.py verify-flaky --report allure-report; then
             echo "Random test did not produce representative history marked Flaky by Allure in $max_attempts attempts" >&2
             exit 1
           fi
@@ -267,22 +259,19 @@ jobs:
         run: xvfb-run --auto-servernum pnpm test
         continue-on-error: true
       - name: Check the results
-        env:
-          # failing.e2e.ts fails on purpose; flaky.e2e.ts fails on purpose 60% of the time.
-          CHECK_EXPECT_FAIL: 'should login with valid credentials failing'
-          CHECK_MAY_FAIL: 'should login with valid credentials sometimes::Random failure triggered'
-        run: python3 ../.github/scripts/check_results.py --format allure --path _results_/allure-raw --title webdriverio
-      - name: Check the deliberate failure has a playable video
+        # failing.e2e.ts fails on purpose; flaky.e2e.ts fails on purpose 60% of the time.
         run: |
-          video_source=$(jq -r 'select(.name == "should login with valid credentials failing") | (.attachments[]?, .steps[]?.attachments[]?) | select(.type == "video/webm") | .source' _results_/allure-raw/*-result.json | head -n 1)
-          test -n "$video_source"
-          test -s "_results_/allure-raw/$video_source"
-          ffmpeg -v error -xerror -i "_results_/allure-raw/$video_source" -f null -
+          CHECK_EXPECT_FAIL="$(python3 ../.github/scripts/demo_expectations.py webdriverio expect-fail)"
+          CHECK_MAY_FAIL="$(python3 ../.github/scripts/demo_expectations.py webdriverio may-fail)"
+          export CHECK_EXPECT_FAIL CHECK_MAY_FAIL
+          python3 ../.github/scripts/check_results.py --format allure --path _results_/allure-raw --title webdriverio
+      - name: Check the deliberate failure has a playable video
+        run: python3 ../.github/scripts/check_webdriverio_report.py check-video --results _results_/allure-raw
       - name: Check the Allure report was generated
         run: test -f allure-report/index.html
       - name: Check the presentation report marks the random test as flaky
         if: ${{ inputs.presentation_report }}
-        run: jq -se '[.[] | select(.name == "should login with valid credentials sometimes")] | any(.flaky == true)' allure-report/data/test-cases/*.json
+        run: python3 ../.github/scripts/check_webdriverio_report.py verify-flaky --report allure-report
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

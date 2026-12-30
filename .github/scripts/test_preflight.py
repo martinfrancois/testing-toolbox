@@ -154,7 +154,7 @@ run_artillery
     def test_gradle_launcher_failure_cannot_reuse_results(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            demo = root / "demo"
+            demo = root / "junit-awaitility"
             results = demo / "build/test-results/test"
             results.mkdir(parents=True)
             (results / "TEST-demo.xml").write_text(
@@ -166,7 +166,7 @@ run_artillery
             result = self.shell(f'''
 repo_root={str(root)!r}
 java() {{ :; }}
-run_java_demo demo
+run_java_demo junit-awaitility
 ''')
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("no test results were found", result.stdout)
@@ -1261,6 +1261,114 @@ class HistoryTest(unittest.TestCase):
             self.assertEqual(len(runs), 12)
             self.assertEqual(runs[0][1].name, "run-3")
             self.assertNotIn(root / "run-0", [run[1] for run in runs])
+
+
+class SharedDemoChecksTest(unittest.TestCase):
+    def report_check(self, *args):
+        script = Path(__file__).with_name("check_webdriverio_report.py").resolve()
+        return subprocess.run(
+            ["python3", str(script), *args],
+            capture_output=True, text=True, timeout=30,
+        )
+
+    def write_flaky_report(self, report, *, flaky, statuses):
+        cases = Path(report) / "data" / "test-cases"
+        cases.mkdir(parents=True)
+        (cases / "flaky.json").write_text(json.dumps({
+            "name": "should login with valid credentials sometimes",
+            "flaky": flaky,
+            "extra": {"history": {"items": [{"status": status} for status in statuses]}},
+        }))
+
+    def test_demo_expectations_are_the_shared_source(self):
+        script = Path(__file__).with_name("demo_expectations.py").resolve()
+        expected = {
+            ("junit-assertj", "expect-fail"): r"PersonRepositoryTest\.getPeopleBornIn::Smith",
+            ("junit-pioneer", "expect-fail"): (
+                r"alpha = false \| numeric = false \| uppercase = false \| symbols = false::IllegalArgumentException"
+            ),
+            ("junit-pioneer", "may-fail"): r"PasswordGeneratorTest::must contain|to contain at least one",
+            ("jest-fail-on-console", "expect-fail"): r"should fail on error::console\.error",
+            ("webdriverio", "expect-fail"): "should login with valid credentials failing",
+            ("webdriverio", "may-fail"): "should login with valid credentials sometimes::Random failure triggered",
+            ("junit-awaitility", "expect-fail"): "",
+        }
+        for (demo, field), value in expected.items():
+            result = subprocess.run(
+                ["python3", str(script), demo, field],
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, value + "\n")
+        ci = Path(__file__).parents[1].joinpath("workflows", "ci.yml").read_text()
+        preflight = Path(__file__).with_name("check_all_demos.sh").read_text()
+        self.assertIn("demo_expectations.py", ci)
+        self.assertIn("demo_expectations.py", preflight)
+        self.assertIn("check_webdriverio_report.py", ci)
+        self.assertIn("check_webdriverio_report.py", preflight)
+        for pattern in (
+            "PersonRepositoryTest",
+            "should fail on error::console",
+            "should login with valid credentials failing",
+        ):
+            self.assertNotIn(pattern, ci)
+            self.assertNotIn(pattern, preflight)
+
+    def test_flaky_report_requires_mark_and_representative_history(self):
+        reference = Path(__file__).parents[2] / "webdriverio" / "allure-report-reference"
+        accepted = self.report_check("verify-flaky", "--report", str(reference))
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.assertIn("Verified Allure Flaky mark", accepted.stdout)
+
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory)
+            self.write_flaky_report(report, flaky=True, statuses=["passed", "failed"] * 3)
+            self.assertEqual(self.report_check("verify-flaky", "--report", str(report)).returncode, 0)
+
+            short = report / "short"
+            self.write_flaky_report(short, flaky=True, statuses=["passed", "passed", "failed", "failed"])
+            short_result = self.report_check("verify-flaky", "--report", str(short))
+            self.assertNotEqual(short_result.returncode, 0)
+            self.assertIn("expected at least 3 of each", short_result.stderr)
+
+            unmarked = report / "unmarked"
+            self.write_flaky_report(unmarked, flaky=False, statuses=["passed", "failed"] * 3)
+            unmarked_result = self.report_check("verify-flaky", "--report", str(unmarked))
+            self.assertNotEqual(unmarked_result.returncode, 0)
+            self.assertIn("did not mark the random test as flaky", unmarked_result.stderr)
+
+    def test_failure_video_must_exist_and_decode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            results = root / "results"
+            results.mkdir()
+            missing = self.report_check("check-video", "--results", str(results), "--ffmpeg", "ffmpeg")
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("no video attachment", missing.stderr)
+
+            (results / "fail-result.json").write_text(json.dumps({
+                "name": "should login with valid credentials failing",
+                "attachments": [{"type": "video/webm", "source": "failure.webm"}],
+            }))
+            absent = self.report_check("check-video", "--results", str(results), "--ffmpeg", "ffmpeg")
+            self.assertNotEqual(absent.returncode, 0)
+            self.assertIn("no video attachment", absent.stderr)
+
+            (results / "failure.webm").write_bytes(b"webm")
+            decoder = root / "ffmpeg"
+            decoder.write_text("#!/bin/sh\nexit 0\n")
+            decoder.chmod(0o755)
+            decoded = self.report_check(
+                "check-video", "--results", str(results), "--ffmpeg", str(decoder),
+            )
+            self.assertEqual(decoded.returncode, 0, decoded.stderr)
+
+            decoder.write_text("#!/bin/sh\necho 'invalid data' >&2\nexit 1\n")
+            rejected = self.report_check(
+                "check-video", "--results", str(results), "--ffmpeg", str(decoder),
+            )
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("not playable", rejected.stderr)
 
 
 if __name__ == "__main__":
