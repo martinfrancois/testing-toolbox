@@ -6,7 +6,7 @@
 
 ## Documentation
 
-http://www.awaitility.org/
+https://www.awaitility.org/
 
 ## How to run
 
