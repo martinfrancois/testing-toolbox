@@ -1037,10 +1037,40 @@ PY
     fi
 }
 
+backend_port_in_use() {
+    # localhost may answer on IPv4 or IPv6. Any listener on 3000 is enough to
+    # make the demo backend fail to bind.
+    python3 - <<'PY'
+import socket
+
+for host, family in (("127.0.0.1", socket.AF_INET), ("::1", socket.AF_INET6)):
+    sock = socket.socket(family, socket.SOCK_STREAM)
+    sock.settimeout(0.3)
+    try:
+        if sock.connect_ex((host, 3000)) == 0:
+            raise SystemExit(0)
+    except OSError:
+        pass
+    finally:
+        sock.close()
+raise SystemExit(1)
+PY
+}
+
 wait_for_backend() {
+    local backend_pid="$1" backend_log="$2"
     local attempt
     for attempt in $(seq 1 30); do
-        curl --silent --fail http://localhost:3000/posts >/dev/null 2>&1 && return 0
+        # A response on port 3000 is not enough: another process may own the
+        # port while this backend is still on its way to failing to bind.
+        if ! kill -0 "$backend_pid" >/dev/null 2>&1; then
+            return 1
+        fi
+        if grep -q 'Server started on port 3000' "$backend_log" &&
+            curl --silent --fail http://localhost:3000/posts >/dev/null 2>&1; then
+            kill -0 "$backend_pid" >/dev/null 2>&1 && return 0
+            return 1
+        fi
         sleep 1
     done
     return 1
@@ -1063,16 +1093,24 @@ run_artillery() {
     local complex="$temp_root/artillery-complex.json"
     local simple_log="$temp_root/artillery-simple.log"
     local complex_log="$temp_root/artillery-complex.log"
+    if backend_port_in_use; then
+        reason "port 3000 is already in use, so the Artillery preflight will not send requests to a backend it did not start"
+        return
+    fi
     # Job control puts the backend in a process group of its own, which is what
     # stop_backend signals.
     set -m
     (cd "$repo_root" && mockoon-cli start --data artillery/backend/mockoon.json --disable-log-to-file) >"$backend_log" 2>&1 &
     local backend_pid=$!
     set +m
-    if ! wait_for_backend; then
+    if ! wait_for_backend "$backend_pid" "$backend_log"; then
         stop_backend "$backend_pid"
         tail -n 100 "$backend_log" >&2
-        reason "mockoon-cli did not start; see $diagnostic_root/checks/${backend_log##*/}"
+        if backend_port_in_use; then
+            reason "port 3000 is already in use, so the Artillery preflight will not send requests to a backend it did not start; see $diagnostic_root/checks/${backend_log##*/}"
+        else
+            reason "mockoon-cli did not start; see $diagnostic_root/checks/${backend_log##*/}"
+        fi
         return
     fi
 

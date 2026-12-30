@@ -3,6 +3,8 @@
 import json
 import os
 import socket
+import socketserver
+import threading
 import time
 
 from check_results import (
@@ -28,6 +30,64 @@ class PreflightTest(unittest.TestCase):
             shell, "-c", 'preflight_script="$1"; shift; source "$preflight_script"; ' + body,
             "test-preflight", str(script), *map(str, args),
         ], capture_output=True, text=True, timeout=30)
+
+    def test_artillery_waits_for_its_own_backend_to_start(self):
+        # Another server answers while this backend is still failing to bind.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = self.shell(f'''
+repo_root={str(root)!r}
+temp_root={str(root)!r}
+diagnostic_root={str(root)!r}
+backend_port_in_use() {{ return 1; }}
+curl() {{ return 0; }}
+artillery() {{ touch {str(root / "artillery-ran")!r}; }}
+mockoon-cli() {{ sleep 2; echo "Port 3000 is already in use" >&2; return 2; }}
+run_artillery
+''')
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse((root / "artillery-ran").exists())
+
+    def test_artillery_does_not_load_an_occupied_backend_port(self):
+        posts = b'[{"id":1}]'
+
+        class Handler(socketserver.BaseRequestHandler):
+            def handle(self):
+                self.request.recv(1024)
+                self.request.sendall(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                    b"Content-Length: " + str(len(posts)).encode() + b"\r\n\r\n" + posts
+                )
+
+        class Server(socketserver.TCPServer):
+            # Let a second run bind while the last connections are still closing.
+            allow_reuse_address = True
+
+        server = Server(("127.0.0.1", 3000), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                result = self.shell(f'''
+repo_root={str(root)!r}
+temp_root={str(root)!r}
+diagnostic_root={str(root)!r}
+artillery() {{ touch {str(root / "artillery-ran")!r}; }}
+mockoon-cli() {{ touch {str(root / "mockoon-ran")!r}; }}
+run_artillery
+''')
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("port 3000 is already in use", result.stderr)
+                self.assertFalse((root / "artillery-ran").exists())
+                self.assertFalse((root / "mockoon-ran").exists())
+                with socket.create_connection(("127.0.0.1", 3000), timeout=2) as client:
+                    client.sendall(b"GET /posts HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                    self.assertIn(b"200 OK", client.recv(1024))
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
     def test_artillery_rejects_one_missing_route_among_successful_responses(self):
         counters = {"http.requests": 3, "http.codes.200": 2, "http.codes.404": 1}
