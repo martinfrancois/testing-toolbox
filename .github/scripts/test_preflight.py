@@ -2,6 +2,7 @@
 
 import json
 import os
+import socket
 import time
 
 from check_results import (
@@ -333,6 +334,60 @@ prepare_artillery_tools
             args = (root / "install-args").read_text().splitlines()
             self.assertEqual(args[:3], ["add", "-g", "--ignore-scripts"])
             self.assertEqual({arg.rsplit("@", 1)[0] for arg in args[3:]}, {"artillery", "@mockoon/cli"})
+
+    def test_prepare_docker_keeps_an_existing_host_when_podman_has_a_socket(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bindir = root / "bin"
+            bindir.mkdir()
+            podman_socket = root / "podman.sock"
+            listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            listener.bind(str(podman_socket))
+            self.addCleanup(listener.close)
+            docker = bindir / "docker"
+            docker.write_text(
+                "#!/bin/sh\n"
+                "case \"$1\" in\n"
+                "  info) exit 0 ;;\n"
+                "  context)\n"
+                "    case \"$2\" in\n"
+                "      show) echo default; exit 0 ;;\n"
+                "      inspect) exit 0 ;;\n"
+                "    esac\n"
+                "    ;;\n"
+                "esac\n"
+                "exit 0\n"
+            )
+            docker.chmod(0o755)
+            podman = bindir / "podman"
+            podman.write_text(
+                "#!/bin/sh\n"
+                "if [ \"$1\" = info ]; then\n"
+                f"  printf '%s\\n' {str(podman_socket)!r}\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 1\n"
+            )
+            podman.chmod(0o755)
+            colima = "unix:///Users/alice/.colima/default/docker.sock"
+            preserved = self.shell(f'''
+export PATH={str(bindir)!r}:$PATH
+system_docker_socket_ready() {{ return 1; }}
+export DOCKER_HOST={colima!r}
+prepare_docker
+printf '%s\\n' "$DOCKER_HOST"
+''')
+            self.assertEqual(preserved.returncode, 0, preserved.stdout + preserved.stderr)
+            self.assertEqual(preserved.stdout.strip(), colima)
+            fallback = self.shell(f'''
+export PATH={str(bindir)!r}:$PATH
+system_docker_socket_ready() {{ return 1; }}
+unset DOCKER_HOST
+prepare_docker
+printf '%s\\n' "$DOCKER_HOST"
+''')
+            self.assertEqual(fallback.returncode, 0, fallback.stdout + fallback.stderr)
+            self.assertEqual(fallback.stdout.strip(), f"unix://{podman_socket}")
 
     def test_pumba_uses_daemon_socket_override(self):
         script = Path(__file__).with_name("check_all_demos.sh")
