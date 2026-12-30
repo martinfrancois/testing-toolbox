@@ -80,12 +80,15 @@ jobs:
           problem-matcher: true
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Run the tests
-        run: ./gradlew test --continue --console=plain
+        env:
+          GRADLE_TEST_LOG: gradle-test.log
+        run: bash ../.github/scripts/run_gradle_tests.sh
         continue-on-error: true
       - name: Check the results
         env:
           CHECK_EXPECT_FAIL: ${{ matrix.expect-fail }}
           CHECK_MAY_FAIL: ${{ matrix.may-fail }}
+          GRADLE_TEST_LOG: gradle-test.log
         run: python3 ../.github/scripts/check_results.py --format gradle --path build/test-results/test --title ${{ matrix.demo }}
       # Fails once MockServer brings a fixed Jackson 3 and the constraint in build.gradle.kts can go.
       - name: Check the Jackson constraint is still needed

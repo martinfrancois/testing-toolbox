@@ -217,17 +217,40 @@ def write_summary(title, rows, problems):
             handle.write(text)
 
 
+def gradle_log_problem(path):
+    """Return the Gradle failure that kept the tests from running, if the log has one."""
+    if not path or not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        lines = [line.strip() for line in handle if line.strip()]
+    # Gradle wraps the rate limit in generic messages, so look for the cause first.
+    for markers in (("Too Many Requests",), ("Could not GET", "Could not resolve")):
+        for line in lines:
+            if any(marker in line for marker in markers):
+                return f"Gradle dependency resolution failed: {line[:200]}"
+    for line in lines:
+        if line.startswith("FAILURE:") or line == "BUILD FAILED" or line.startswith("* What went wrong:"):
+            return f"Gradle failed before the tests produced results: {line[:200]}"
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--format", required=True, choices=sorted(READERS))
     parser.add_argument("--path", required=True, help="result directory or file, depending on the format")
     parser.add_argument("--title", default=None, help="heading for the job summary (defaults to the path)")
+    parser.add_argument("--gradle-log", default=os.environ.get("GRADLE_TEST_LOG"),
+                        help="Gradle output to include when a Java demo produced no test results")
     args = parser.parse_args()
 
     results = READERS[args.format](args.path)
     rows, problems = judge(results,
                            parse_expectations(os.environ.get("CHECK_EXPECT_FAIL")),
                            parse_expectations(os.environ.get("CHECK_MAY_FAIL")))
+    if args.format == "gradle" and not results:
+        gradle_problem = gradle_log_problem(args.gradle_log)
+        if gradle_problem:
+            problems.insert(0, gradle_problem)
     write_summary(args.title or args.path, rows, problems)
     if problems:
         print(console_safe("::error::" + "; ".join(problems)))
