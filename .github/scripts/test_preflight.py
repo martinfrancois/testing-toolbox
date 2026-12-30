@@ -140,6 +140,23 @@ check_terminal_report
             self.assertNotIn("wrong launcher", result.stderr)
             self.assertIn("pnpm run report failed in the caller's environment", result.stderr)
 
+    def test_terminal_artillery_keeps_failure_reason_and_caller_path(self):
+        result = self.shell('''
+export PATH="/tmp/caller-artillery-path:$PATH"
+caller_path="$PATH"
+original_path=/nonexistent
+failed=()
+passed=()
+record "Terminal Artillery commands" check_terminal_artillery
+[[ "$PATH" == "$caller_path" ]] || { printf 'PATH changed to %s\\n' "$PATH" >&2; exit 2; }
+printf '%s\\n' "${failed[@]}"
+''')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(
+            "Terminal Artillery commands: artillery or mockoon-cli is unavailable on the caller's PATH; run pnpm setup and reopen the terminal",
+            result.stdout,
+        )
+
     def test_reconnect_preserves_original_offline_mode(self):
         result = self.shell('''
 offline=true
