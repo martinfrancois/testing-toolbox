@@ -246,6 +246,33 @@ bootstrap_nvm
 ''')
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_find_codex_checks_pnpm_home_and_xdg_bin_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            home = root / "home"
+            home.mkdir()
+            pnpm_home = root / "pnpm-home"
+            xdg = root / "xdg"
+            for path in (pnpm_home / "bin" / "codex", xdg / "pnpm" / "bin" / "codex"):
+                path.parent.mkdir(parents=True)
+                path.write_text("#!/bin/sh\nexit 0\n")
+                path.chmod(0o755)
+            result = self.shell(f'''
+HOME={str(home)!r}
+export HOME
+export PATH="/usr/bin:/bin"
+unset PNPM_HOME XDG_DATA_HOME
+command_exists() {{ [[ "$1" != codex ]] && command -v "$1" >/dev/null 2>&1; }}
+export PNPM_HOME={str(pnpm_home)!r}
+found="$(find_codex)"
+[[ "$found" == "$PNPM_HOME/bin/codex" ]] || exit 1
+unset PNPM_HOME
+export XDG_DATA_HOME={str(xdg)!r}
+found="$(find_codex)"
+[[ "$found" == "$XDG_DATA_HOME/pnpm/bin/codex" ]]
+''')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_prepare_node_dependencies_records_failed_peers_check(self):
         result = self.shell('''
 command_exists() { [[ "$1" == pnpm ]]; }
