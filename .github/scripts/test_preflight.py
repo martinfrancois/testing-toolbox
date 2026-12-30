@@ -553,6 +553,18 @@ class CheckResultsTest(unittest.TestCase):
         _, unexpected_skip = judge([Result("ordinary test", "skipped")], [], [])
         self.assertTrue(any("SKIPPED" in problem for problem in unexpected_skip))
 
+    def test_skipped_may_fail_test_is_reported_as_skipped(self):
+        rows, problems = judge(
+            [Result("flaky test", "skipped", "")],
+            [],
+            parse_expectations("flaky test::Random failure"),
+        )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("SKIPPED", problems[0])
+        self.assertNotIn("wrong reason", problems[0])
+        self.assertEqual(rows[0][2], "SKIPPED: ")
+        self.assertFalse(rows[0][3])
+
 
 class HistoryTest(unittest.TestCase):
     def test_repeated_legacy_failures_keep_original_mode_and_prior_outcome(self):
