@@ -13,21 +13,22 @@ class AsyncServiceTest {
     @Test
     void addData() {
         // given
-        AsyncService service = new AsyncService();
-        List<String> data = service.getData();
-        String text = "Hello Awaitility!";
+        try (AsyncService service = new AsyncService()) {
+            List<String> data = service.getData();
+            String text = "Hello Awaitility!";
 
-        // when
-        service.addData(text);
+            // when
+            service.addData(text);
 
-        // then
-        //assertTrue((data).contains(text));
+            // then
+            //assertTrue((data).contains(text));
 
-        Awaitility.await()
-                .atMost(5, TimeUnit.SECONDS)  // Maximum time to wait
-                .untilAsserted(() -> {
-                    // verify data has been added to the list
-                    assertTrue((data).contains(text));
-                });
+            Awaitility.await()
+                    .atMost(5, TimeUnit.SECONDS)  // Maximum time to wait
+                    .untilAsserted(() -> {
+                        // verify data has been added to the list
+                        assertTrue((data).contains(text));
+                    });
+        }
     }
 }
