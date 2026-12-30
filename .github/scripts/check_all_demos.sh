@@ -9,6 +9,8 @@ set -o pipefail
 script_path="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 checker="$repo_root/.github/scripts/check_results.py"
+expectations_script="$(dirname "$checker")/demo_expectations.py"
+webdriverio_check="$(dirname "$checker")/check_webdriverio_report.py"
 pumba_nettools_image="ghcr.io/alexei-led/pumba-alpine-nettools:latest@sha256:bdcfacdd0c42f64cd280319d6dd5d3911f33425ce4a5168bb1b7de9570b72cd1"
 fix_with_codex=false
 allow_codex_prompt=true
@@ -760,12 +762,24 @@ check_terminal_artillery() {
     fi
 }
 
+demo_expectation() {
+    python3 "$expectations_script" "$1" "$2"
+}
+
 run_java_demo() {
-    local demo="$1" expect_fail="${2:-}" may_fail="${3:-}"
+    local demo="$1" expect_fail may_fail
     if ! command_exists java || ! command_exists python3; then
         reason "Java or python3 is unavailable"
         return
     fi
+    expect_fail="$(demo_expectation "$demo" expect-fail)" || {
+        reason "could not read the expected failures for $demo"
+        return
+    }
+    may_fail="$(demo_expectation "$demo" may-fail)" || {
+        reason "could not read the tolerated failures for $demo"
+        return
+    }
     if [[ "$demo" == "junit-testcontainers-toxiproxy" ]] && ! docker_ready; then
         reason "Docker is unavailable"
         return
@@ -788,11 +802,15 @@ run_java_demo() {
 }
 
 run_jest_demo() {
-    local demo="$1" expect_fail="${2:-}"
+    local demo="$1" expect_fail
     if ! command_exists pnpm || ! command_exists python3; then
         reason "pnpm or python3 is unavailable"
         return
     fi
+    expect_fail="$(demo_expectation "$demo" expect-fail)" || {
+        reason "could not read the expected failures for $demo"
+        return
+    }
     local result="$temp_root/$demo-results.json"
     (cd "$repo_root/$demo" && pnpm test --ci --json --outputFile="$result") || true
     CHECK_EXPECT_FAIL="$expect_fail" python3 "$checker" --format jest \
@@ -816,60 +834,8 @@ for path in glob.glob(os.path.join(sys.argv[1], "*-result.json")):
 PY
 }
 
-failed_video_source() {
-    python3 - "$repo_root/webdriverio/_results_/allure-raw" <<'PY'
-import glob
-import json
-import os
-import sys
-
-for path in glob.glob(os.path.join(sys.argv[1], "*-result.json")):
-    with open(path, encoding="utf-8") as handle:
-        result = json.load(handle)
-    if result.get("name") != "should login with valid credentials failing":
-        continue
-    attachments = list(result.get("attachments", []))
-    for step in result.get("steps", []):
-        attachments.extend(step.get("attachments", []))
-    for attachment in attachments:
-        if attachment.get("type") == "video/webm":
-            print(attachment.get("source", ""))
-            raise SystemExit
-PY
-}
-
 verify_flaky_report() {
-    local report_dir="$1"
-    python3 - "$report_dir" <<'PY'
-import glob
-import json
-import os
-import sys
-
-report = sys.argv[1]
-test_case = None
-for path in glob.glob(os.path.join(report, "data", "test-cases", "*.json")):
-    with open(path, encoding="utf-8") as handle:
-        result = json.load(handle)
-    if result.get("name") == "should login with valid credentials sometimes":
-        test_case = result
-        break
-if test_case is None:
-    raise SystemExit("the random flaky test is missing from the report")
-marked_flaky = test_case.get("flaky") is True
-# Read the history the test case itself carries. Allure 2.46 leaves its
-# historyId null and keys history.json by a test hash plus a parameter hash,
-# so a lookup by historyId finds nothing.
-history_items = test_case.get("extra", {}).get("history", {}).get("items", [])
-statuses = [item.get("status") for item in history_items]
-passes = statuses.count("passed")
-failures = statuses.count("failed")
-if passes < 3 or failures < 3:
-    raise SystemExit(f"the random test history has {passes} passes and {failures} failures; expected at least 3 of each")
-if not marked_flaky:
-    raise SystemExit("Allure did not mark the random test as flaky")
-print(f"Verified Allure Flaky mark with history: {passes} passed, {failures} failed")
-PY
+    python3 "$webdriverio_check" verify-flaky --report "$1"
 }
 
 prepare_ffmpeg() {
@@ -947,8 +913,8 @@ run_webdriverio() {
         (cd "$repo_root/webdriverio" && \
             WDIO_HEADLESS=true ALLURE_BUILD_OFFSET="$attempt" pnpm test) \
             >"$run_log" 2>&1 || true
-        if ! CHECK_EXPECT_FAIL='should login with valid credentials failing' \
-            CHECK_MAY_FAIL='should login with valid credentials sometimes::Random failure triggered' \
+        if ! CHECK_EXPECT_FAIL="$(demo_expectation webdriverio expect-fail)" \
+            CHECK_MAY_FAIL="$(demo_expectation webdriverio may-fail)" \
             python3 "$checker" --format allure \
             --path "$repo_root/webdriverio/_results_/allure-raw" \
             --title "webdriverio history run $attempt"; then
@@ -986,15 +952,15 @@ run_webdriverio() {
         return
     fi
 
-    local video_source
-    video_source="$(failed_video_source)"
-    if [[ -z "$video_source" || ! -s "$repo_root/webdriverio/_results_/allure-raw/$video_source" ]]; then
-        reason "the deliberate WebDriverIO failure has no video attachment"
-        return
-    fi
-    if ! "${FFMPEG_PATH:-ffmpeg}" -v error -xerror \
-        -i "$repo_root/webdriverio/_results_/allure-raw/$video_source" -f null -; then
-        reason "the deliberate failure's video is not playable"
+    local video_error
+    if ! video_error="$(python3 "$webdriverio_check" check-video \
+        --results "$repo_root/webdriverio/_results_/allure-raw" \
+        --ffmpeg "${FFMPEG_PATH:-ffmpeg}" 2>&1)"; then
+        if [[ "$video_error" == *"no video attachment"* ]]; then
+            reason "the deliberate WebDriverIO failure has no video attachment"
+        else
+            reason "the deliberate failure's video is not playable"
+        fi
         return
     fi
     printf 'Presentation report: %s\n' "$report"
@@ -1594,21 +1560,17 @@ main() {
     prepare_node_dependencies
     prepare_artillery_tools
 
-    record "junit-assertj" run_java_demo junit-assertj \
-        'PersonRepositoryTest[.]getPeopleBornIn::Smith'
+    record "junit-assertj" run_java_demo junit-assertj
     record "junit-awaitility" run_java_demo junit-awaitility
     record "junit-datafaker" run_java_demo junit-datafaker
     record "junit-instancio" run_java_demo junit-instancio
     record "junit-mockito" run_java_demo junit-mockito
     record "junit-mockserver" run_java_demo junit-mockserver
     record "junit-parameterized" run_java_demo junit-parameterized
-    record "junit-pioneer" run_java_demo junit-pioneer \
-        'alpha = false \| numeric = false \| uppercase = false \| symbols = false::IllegalArgumentException' \
-        'PasswordGeneratorTest::must contain|to contain at least one'
+    record "junit-pioneer" run_java_demo junit-pioneer
     record "junit-testcontainers-toxiproxy" run_java_demo junit-testcontainers-toxiproxy
 
-    record "jest-fail-on-console" run_jest_demo jest-fail-on-console \
-        'should fail on error::console[.]error'
+    record "jest-fail-on-console" run_jest_demo jest-fail-on-console
     record "jest-msw" run_jest_demo jest-msw
     record "jest-parameterized" run_jest_demo jest-parameterized
     record "webdriverio" run_webdriverio
