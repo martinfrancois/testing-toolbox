@@ -4,6 +4,7 @@ import eu.rekawek.toxiproxy.Proxy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.toxiproxy.ToxiproxyContainer;
@@ -23,7 +24,7 @@ class RedisToxiproxyTest {
     private static final String KEY = "somekey";
     private static final String VALUE = "somevalue";
 
-    private static Network network = Network.newNetwork();
+    private static final Network network = Network.newNetwork();
 
     private Jedis jedis;
     private Proxy proxy;
@@ -54,7 +55,14 @@ class RedisToxiproxyTest {
 
     @AfterEach
     public void tearDown() {
-        jedis.close();
+        if (jedis != null) {
+            jedis.close();
+        }
+    }
+
+    @AfterAll
+    static void closeNetwork() {
+        network.close();
     }
 
     @Test
