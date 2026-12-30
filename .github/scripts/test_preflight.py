@@ -4,7 +4,15 @@ import json
 import os
 import time
 
-from check_results import read_artillery
+from check_results import (
+    Result,
+    judge,
+    parse_expectations,
+    read_allure,
+    read_artillery,
+    read_gradle,
+    read_jest,
+)
 from preflight_history import recent_runs, render
 from pathlib import Path
 import subprocess
@@ -425,6 +433,125 @@ class CheckResultsTest(unittest.TestCase):
             self.assertNotIn("UnicodeEncodeError", result.stderr.decode("cp1252"))
             self.assertIn(r"errors.\U0001f4a5", result.stdout.decode("cp1252"))
             self.assertIn("💥", summary.read_text(encoding="utf-8"))
+
+    def test_gradle_reads_passed_failed_error_skipped_and_empty_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertEqual(read_gradle(root), [])
+            (root / "TEST-demo.xml").write_text("""\
+<testsuite>
+  <testcase classname="demo.Sample" name="passes"/>
+  <testcase classname="demo.Sample" name="fails">
+    <failure type="AssertionError" message="expected true">stack</failure>
+  </testcase>
+  <testcase classname="demo.Sample" name="errors">
+    <error type="IllegalStateException" message="boom">trace</error>
+  </testcase>
+  <testcase classname="demo.Sample" name="skips">
+    <skipped/>
+  </testcase>
+</testsuite>
+""", encoding="utf-8")
+            results = {result.name: result for result in read_gradle(root)}
+            self.assertEqual(results["demo.Sample.passes"].status, "passed")
+            self.assertEqual(results["demo.Sample.fails"].status, "failed")
+            self.assertIn("AssertionError: expected true", results["demo.Sample.fails"].message)
+            self.assertEqual(results["demo.Sample.errors"].status, "failed")
+            self.assertIn("IllegalStateException: boom", results["demo.Sample.errors"].message)
+            self.assertEqual(results["demo.Sample.skips"].status, "skipped")
+
+    def test_jest_reads_passed_failed_skipped_and_crashed_suites(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "jest.json"
+            report.write_text(json.dumps({"testResults": [
+                {"name": "passed suite", "status": "passed", "assertionResults": [
+                    {"fullName": "adds", "status": "passed", "failureMessages": []},
+                ]},
+                {"name": "failed suite", "status": "failed", "assertionResults": [
+                    {"fullName": "breaks", "status": "failed", "failureMessages": ["expected 1"]},
+                ]},
+                {"name": "skipped suite", "status": "pending", "assertionResults": [
+                    {"title": "later", "status": "pending", "failureMessages": []},
+                ]},
+                {"name": "crashed suite", "status": "failed", "message": "worker exited",
+                 "assertionResults": []},
+            ]}), encoding="utf-8")
+            results = {result.name: result for result in read_jest(report)}
+            self.assertEqual(results["adds"].status, "passed")
+            self.assertEqual(results["breaks"].status, "failed")
+            self.assertEqual(results["breaks"].message, "expected 1")
+            self.assertEqual(results["later"].status, "skipped")
+            self.assertEqual(results["crashed suite"].status, "failed")
+            self.assertEqual(results["crashed suite"].message, "worker exited")
+
+    def test_allure_reads_passed_failed_broken_skipped_and_empty_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.assertEqual(read_allure(root), [])
+            cases = {
+                "passed-result.json": {"fullName": "passes", "status": "passed"},
+                "failed-result.json": {"name": "fails", "status": "failed",
+                                       "statusDetails": {"message": "nope", "trace": "stack"}},
+                "broken-result.json": {"fullName": "breaks", "status": "broken",
+                                       "statusDetails": {"message": "crash"}},
+                "skipped-result.json": {"fullName": "skips", "status": "skipped"},
+            }
+            for name, case in cases.items():
+                (root / name).write_text(json.dumps(case), encoding="utf-8")
+            results = {result.name: result for result in read_allure(root)}
+            self.assertEqual(results["passes"].status, "passed")
+            self.assertEqual(results["fails"].status, "failed")
+            self.assertIn("nope", results["fails"].message)
+            self.assertEqual(results["breaks"].status, "failed")
+            self.assertIn("crash", results["breaks"].message)
+            self.assertEqual(results["skips"].status, "skipped")
+
+    def test_parse_expectations_reads_name_and_optional_message_patterns(self):
+        expectations = parse_expectations("\n demo failure :: expected boom \n\nplain name\n")
+        self.assertEqual(len(expectations), 2)
+        self.assertTrue(expectations[0][0].search("demo failure here"))
+        self.assertTrue(expectations[0][1].search("saw expected boom"))
+        self.assertTrue(expectations[1][0].search("plain name"))
+        self.assertIsNone(expectations[1][1])
+        self.assertEqual(parse_expectations(None), [])
+
+    def test_judge_covers_expected_tolerated_and_unexpected_outcomes(self):
+        empty_rows, empty_problems = judge([], [], [])
+        self.assertEqual(empty_rows, [])
+        self.assertEqual(empty_problems, ["no test results were found, so the demo did not run at all"])
+
+        expect = parse_expectations("built-in failure::expected boom")
+        _, passed_problems = judge([Result("built-in failure", "passed")], expect, [])
+        self.assertTrue(any("MUST FAIL" in problem for problem in passed_problems))
+
+        _, matched_problems = judge(
+            [Result("built-in failure", "failed", "expected boom")], expect, [])
+        self.assertEqual(matched_problems, [])
+
+        _, wrong_problems = judge(
+            [Result("built-in failure", "failed", "different reason")], expect, [])
+        self.assertTrue(any("wrong reason" in problem for problem in wrong_problems))
+
+        _, missing_problems = judge([Result("other test", "passed")], expect, [])
+        self.assertTrue(any("no test matched the expected failure" in problem for problem in missing_problems))
+
+        may_fail = parse_expectations("flaky demo::timeout")
+        _, may_pass_problems = judge([Result("flaky demo", "passed")], [], may_fail)
+        self.assertEqual(may_pass_problems, [])
+
+        _, may_match_problems = judge(
+            [Result("flaky demo", "failed", "timeout waiting")], [], may_fail)
+        self.assertEqual(may_match_problems, [])
+
+        _, may_wrong_problems = judge(
+            [Result("flaky demo", "failed", "assertion failed")], [], may_fail)
+        self.assertTrue(any("wrong reason" in problem for problem in may_wrong_problems))
+
+        _, unexpected_fail = judge([Result("ordinary test", "failed", "boom")], [], [])
+        self.assertTrue(any("FAILED" in problem for problem in unexpected_fail))
+
+        _, unexpected_skip = judge([Result("ordinary test", "skipped")], [], [])
+        self.assertTrue(any("SKIPPED" in problem for problem in unexpected_skip))
 
 
 class HistoryTest(unittest.TestCase):
