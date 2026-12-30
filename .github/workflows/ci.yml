@@ -39,7 +39,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: bash -n .github/scripts/check_all_demos.sh
+      # bash -n reads only its first argument.
+      - run: bash -n .github/scripts/check_all_demos.sh && bash -n pumba/cleanup.sh
+      - run: shellcheck -S warning .github/scripts/check_all_demos.sh pumba/cleanup.sh
+        if: runner.os == 'Linux'
       - run: python3 .github/scripts/test_preflight.py
 
   java:

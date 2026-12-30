@@ -575,7 +575,8 @@ prepare_docker() {
         if [[ -z "${DOCKER_HOST:-}" ]]; then
             local active_context
             active_context="$(docker context show)"
-            export DOCKER_HOST="$(docker context inspect "$active_context" --format '{{.Endpoints.docker.Host}}')"
+            DOCKER_HOST="$(docker context inspect "$active_context" --format '{{.Endpoints.docker.Host}}')"
+            export DOCKER_HOST
             if [[ "$active_context" == colima || "$active_context" == colima-* ]]; then
                 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
             fi
