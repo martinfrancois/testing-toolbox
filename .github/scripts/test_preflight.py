@@ -246,6 +246,25 @@ bootstrap_nvm
 ''')
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_prepare_node_dependencies_records_failed_peers_check(self):
+        result = self.shell('''
+command_exists() { [[ "$1" == pnpm ]]; }
+pnpm() {
+    if [[ "$1" == peers && "$2" == check ]]; then
+        [[ "$PWD" == */jest-msw ]] && return 1
+        return 0
+    fi
+    return 0
+}
+prepare_node_dependencies
+printf '%s\\n' "${setup_problems[@]}"
+[[ ${#setup_problems[@]} -eq 1 ]]
+''')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("jest-msw has unmet or conflicting peer dependencies", result.stdout)
+        self.assertNotIn("jest-fail-on-console has unmet or conflicting peer dependencies", result.stdout)
+        self.assertNotIn("webdriverio has unmet or conflicting peer dependencies", result.stdout)
+
     def test_global_tools_offline_never_installs_and_uses_pnpm_bin(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
