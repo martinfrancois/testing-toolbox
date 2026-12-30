@@ -654,6 +654,8 @@ prepare_node_dependencies() {
             else
                 setup_problem "$demo dependencies could not be installed"
             fi
+        elif ! (cd "$repo_root/$demo" && pnpm peers check); then
+            setup_problem "$demo has unmet or conflicting peer dependencies"
         fi
     done
 
