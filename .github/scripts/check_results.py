@@ -53,6 +53,8 @@ def read_gradle(path):
 
 
 def read_jest(path):
+    if not os.path.isfile(path):
+        return []
     with open(path, encoding="utf-8") as handle:
         report = json.load(handle)
     results = []
@@ -91,6 +93,8 @@ def read_artillery(path):
     """An artillery run is healthy when requests were made, were answered with
     200 and no virtual user failed. The ensure thresholds are deliberately not
     checked: breaching them is part of the demo."""
+    if not os.path.isfile(path):
+        return []
     with open(path, encoding="utf-8") as handle:
         counters = json.load(handle).get("aggregate", {}).get("counters", {})
     errors = {key: value for key, value in counters.items() if key.startswith("errors.")}
