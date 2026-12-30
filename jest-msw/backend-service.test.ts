@@ -10,6 +10,7 @@ describe('Test mocking requests to the backend', () => {
     );
 
     beforeAll(() => server.listen());
+    afterEach(() => server.resetHandlers());
     afterAll(() => server.close());
 
     it('should mock the GET /test request', async () => {
