@@ -1,0 +1,29 @@
+name: Bug report
+description: Report a broken demo, preflight issue or doc error.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: Which demo or script is affected, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact command and working directory used.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Java/Node/pnpm versions and Docker/Podman runtime (if relevant).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output
+      description: Relevant error output from the demo or preflight script.
+      render: text
