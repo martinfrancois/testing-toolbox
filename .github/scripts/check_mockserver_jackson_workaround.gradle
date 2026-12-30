@@ -4,16 +4,29 @@
 // MockServer brings by itself with the version the constraint asks for.
 // Usage, from junit-mockserver: ./gradlew --init-script ../.github/scripts/check_mockserver_jackson_workaround.gradle checkMockServerJacksonWorkaround
 
-def parts(String version) { version.tokenize('.-').collect { it.isInteger() ? it.toInteger() : 0 } }
+// Compare the numeric core only. A -qualifier such as rc1 marks a prerelease,
+// and a prerelease is older than the same final version.
+def coreParts(String version) {
+    version.tokenize('-')[0].tokenize('.').collect { it.isInteger() ? it.toInteger() : 0 }
+}
+
+def qualifier(String version) {
+    def dash = version.indexOf('-')
+    dash < 0 ? null : version.substring(dash + 1)
+}
 
 def atLeast(String version, String minimum) {
-    def (a, b) = [parts(version), parts(minimum)]
+    def (a, b) = [coreParts(version), coreParts(minimum)]
     for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
         int x = i < a.size() ? a[i] : 0
         int y = i < b.size() ? b[i] : 0
         if (x != y) return x > y
     }
-    true
+    def versionQualifier = qualifier(version)
+    def minimumQualifier = qualifier(minimum)
+    if (versionQualifier == null) return true
+    if (minimumQualifier == null) return false
+    return versionQualifier >= minimumQualifier
 }
 
 rootProject {
