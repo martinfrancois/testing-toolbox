@@ -21,7 +21,7 @@ class LoginPage extends Page {
     }
 
     /**
-     * a method to encapsule automation code to interact with the page
+     * a method to encapsulate automation code to interact with the page
      * e.g. to login using username and password
      */
     public async login (username: string, password: string) {
