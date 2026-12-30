@@ -186,11 +186,27 @@ def console_safe(text):
     return text
 
 
+def markdown_cell(value):
+    """Keep a value inside one GitHub Flavored Markdown table cell."""
+    text = re.sub(r"\s+", " ", str(value)).strip()
+    return text.replace("|", "\\|")
+
+
+def markdown_code_cell(value):
+    text = markdown_cell(value)
+    if "`" not in text:
+        return f"`{text}`"
+    fence = "`" * (max(len(run) for run in re.findall(r"`+", text)) + 1)
+    return f"{fence} {text} {fence}"
+
+
 def write_summary(title, rows, problems):
     lines = [f"### {title}", "", "| Test | Status | Verdict |", "|---|---|---|"]
     for name, status, verdict, ok in rows:
         icon = "✅" if ok else "❌"
-        lines.append(f"| `{name}` | {status} | {icon} {verdict} |")
+        lines.append(
+            f"| {markdown_code_cell(name)} | {markdown_cell(status)} | {icon} {markdown_cell(verdict)} |"
+        )
     if problems:
         lines += ["", "**Problems**", ""] + [f"- {problem}" for problem in problems]
     text = "\n".join(lines) + "\n"
