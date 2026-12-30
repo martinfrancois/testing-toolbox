@@ -628,6 +628,58 @@ class CheckResultsTest(unittest.TestCase):
                 self.assertIn("no test results were found", result.stdout)
                 self.assertIn("no test results were found", summary.read_text(encoding="utf-8"))
 
+    def test_markdown_summary_escapes_pipes_in_cartesian_test_names(self):
+        script = Path(__file__).with_name("check_results.py").resolve()
+        name = "[1] length = 8 | alpha = true | numeric = true | uppercase = true | symbols = true"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            results = root / "results"
+            results.mkdir()
+            (results / "TEST-PasswordGeneratorTest.xml").write_text(
+                "<testsuite>"
+                '<testcase classname="ch.fmartin.PasswordGeneratorTest" '
+                f'name="{name}"/>'
+                "</testsuite>",
+                encoding="utf-8",
+            )
+            summary = root / "summary.md"
+            env = os.environ.copy()
+            env["GITHUB_STEP_SUMMARY"] = str(summary)
+
+            result = subprocess.run([
+                "python3", str(script), "--format", "gradle",
+                "--path", str(results), "--title", "junit-pioneer",
+            ], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            text = summary.read_text(encoding="utf-8")
+            row = next(line for line in text.splitlines() if "PasswordGeneratorTest" in line)
+            self.assertIn(
+                "ch.fmartin.PasswordGeneratorTest.[1] length = 8 \\| alpha = true \\| "
+                "numeric = true \\| uppercase = true \\| symbols = true",
+                row,
+            )
+            cells = []
+            current = []
+            escaped = False
+            for char in row.strip()[1:-1]:
+                if escaped:
+                    current.append(char)
+                    escaped = False
+                elif char == "\\":
+                    current.append(char)
+                    escaped = True
+                elif char == "|":
+                    cells.append("".join(current).strip())
+                    current = []
+                else:
+                    current.append(char)
+            cells.append("".join(current).strip())
+            self.assertEqual(len(cells), 3, row)
+            self.assertEqual(cells[1], "passed")
+            self.assertIn("passed", cells[2])
+            self.assertIn(row, result.stdout.decode())
+
 
 class HistoryTest(unittest.TestCase):
     def test_repeated_legacy_failures_keep_original_mode_and_prior_outcome(self):
