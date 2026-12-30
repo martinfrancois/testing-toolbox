@@ -716,9 +716,48 @@ prepare_artillery_tools() {
     fi
 }
 
+pinned_cli_version() {
+    local package="$1" pin
+    # Read the same package@version pins Renovate extracts from this script.
+    pin="$(grep -Eo "${package}@[0-9][0-9A-Za-z.+-]*" "$script_path" | head -n 1 || true)"
+    printf '%s\n' "${pin##*@}"
+}
+
+version_output_matches() {
+    local output="$1" expected="$2" escaped
+    escaped="${expected//./\\.}"
+    [[ "$output" =~ (^|[^0-9A-Za-z.+-])${escaped}([^0-9A-Za-z.+-]|$) ]]
+}
+
+caller_cli_version() {
+    (
+        restore_original_environment
+        "$1" --version
+    )
+}
+
 check_terminal_artillery() {
-    ( restore_original_environment && artillery --version && mockoon-cli --version ) || \
+    local expected_artillery expected_mockoon artillery_output mockoon_output
+    expected_artillery="$(pinned_cli_version artillery)"
+    expected_mockoon="$(pinned_cli_version '@mockoon/cli')"
+    if [[ -z "$expected_artillery" || -z "$expected_mockoon" ]]; then
+        reason "the pinned Artillery or Mockoon CLI version could not be read"
+        return
+    fi
+    # Keep the reason in this shell. A subshell would hide it from the summary.
+    if ! artillery_output="$(caller_cli_version artillery)" || \
+        ! mockoon_output="$(caller_cli_version mockoon-cli)"; then
         reason "artillery or mockoon-cli is unavailable on the caller's PATH; run pnpm setup and reopen the terminal"
+        return
+    fi
+    if ! version_output_matches "$artillery_output" "$expected_artillery"; then
+        reason "artillery on the caller's PATH is not the pinned $expected_artillery"
+        return
+    fi
+    if ! version_output_matches "$mockoon_output" "$expected_mockoon"; then
+        reason "mockoon-cli on the caller's PATH is not the pinned $expected_mockoon"
+        return
+    fi
 }
 
 run_java_demo() {
@@ -1083,16 +1122,13 @@ stop_backend() {
     wait "$pid" >/dev/null 2>&1 || true
 }
 
-run_artillery() {
-    if ! command_exists artillery || ! command_exists mockoon-cli || ! command_exists curl || ! command_exists python3; then
-        reason "artillery, mockoon-cli, curl, or python3 is unavailable"
-        return
-    fi
-    local backend_log="$temp_root/mockoon-cli.log"
-    local simple="$temp_root/artillery-simple.json"
-    local complex="$temp_root/artillery-complex.json"
-    local simple_log="$temp_root/artillery-simple.log"
-    local complex_log="$temp_root/artillery-complex.log"
+run_artillery_from() {
+    local workdir="$1" data="$2" simple_yml="$3" complex_yml="$4" prefix="$5"
+    local backend_log="$temp_root/${prefix}-mockoon-cli.log"
+    local simple="$temp_root/${prefix}-simple.json"
+    local complex="$temp_root/${prefix}-complex.json"
+    local simple_log="$temp_root/${prefix}-simple.log"
+    local complex_log="$temp_root/${prefix}-complex.log"
     if backend_port_in_use; then
         reason "port 3000 is already in use, so the Artillery preflight will not send requests to a backend it did not start"
         return
@@ -1100,7 +1136,7 @@ run_artillery() {
     # Job control puts the backend in a process group of its own, which is what
     # stop_backend signals.
     set -m
-    (cd "$repo_root" && mockoon-cli start --data artillery/backend/mockoon.json --disable-log-to-file) >"$backend_log" 2>&1 &
+    (cd "$workdir" && mockoon-cli start --data "$data" --disable-log-to-file) >"$backend_log" 2>&1 &
     local backend_pid=$!
     set +m
     if ! wait_for_backend "$backend_pid" "$backend_log"; then
@@ -1109,31 +1145,55 @@ run_artillery() {
         if backend_port_in_use; then
             reason "port 3000 is already in use, so the Artillery preflight will not send requests to a backend it did not start; see $diagnostic_root/checks/${backend_log##*/}"
         else
-            reason "mockoon-cli did not start; see $diagnostic_root/checks/${backend_log##*/}"
+            reason "mockoon-cli did not start from $workdir; see $diagnostic_root/checks/${backend_log##*/}"
         fi
         return
     fi
 
-    (cd "$repo_root" && artillery run \
+    (cd "$workdir" && artillery run \
         --overrides '{"config":{"phases":[{"duration":5,"arrivalRate":5}]}}' \
-        --output "$simple" artillery/simple.yml) >"$simple_log" 2>&1 || true
-    (cd "$repo_root" && artillery run \
+        --output "$simple" "$simple_yml") >"$simple_log" 2>&1 || true
+    (cd "$workdir" && artillery run \
         --overrides '{"config":{"phases":[{"duration":10,"arrivalRate":2}]}}' \
-        --output "$complex" artillery/complex.yml) >"$complex_log" 2>&1 || true
+        --output "$complex" "$complex_yml") >"$complex_log" 2>&1 || true
     stop_backend "$backend_pid"
+    # The stopped backend can hold the port for a moment.
+    local attempt
+    for attempt in $(seq 1 10); do
+        backend_port_in_use || break
+        sleep 1
+    done
 
     local ok=true
     if ! python3 "$checker" --format artillery --path "$simple" \
-        --title 'artillery simple.yml'; then
+        --title "artillery $simple_yml"; then
         tail -n 100 "$simple_log" >&2
         ok=false
     fi
     if ! python3 "$checker" --format artillery --path "$complex" \
-        --title 'artillery complex.yml'; then
+        --title "artillery $complex_yml"; then
         tail -n 100 "$complex_log" >&2
         ok=false
     fi
-    [[ "$ok" == true ]] || reason "the Artillery reports did not contain healthy requests and responses"
+    [[ "$ok" == true ]]
+}
+
+run_artillery() {
+    if ! command_exists artillery || ! command_exists mockoon-cli || ! command_exists curl || ! command_exists python3; then
+        reason "artillery, mockoon-cli, curl, or python3 is unavailable"
+        return
+    fi
+    local ok=true
+    # README commands use root-relative paths from the repository root and
+    # demo-folder paths from inside artillery/. Check both, online and offline.
+    run_artillery_from "$repo_root" artillery/backend/mockoon.json \
+        artillery/simple.yml artillery/complex.yml artillery-root || ok=false
+    run_artillery_from "$repo_root/artillery" backend/mockoon.json \
+        simple.yml complex.yml artillery-folder || ok=false
+    [[ "$ok" == true ]] && return
+    # Keep a more specific reason, such as an occupied port.
+    [[ -z "$last_reason" ]] || return 1
+    reason "the Artillery reports did not contain healthy requests and responses"
 }
 
 docker_socket_path() {

@@ -31,6 +31,45 @@ class PreflightTest(unittest.TestCase):
             "test-preflight", str(script), *map(str, args),
         ], capture_output=True, text=True, timeout=30)
 
+    def write_cli(self, directory, name, version):
+        cli = Path(directory) / name
+        cli.write_text(f"#!/bin/sh\necho {version}\n")
+        cli.chmod(0o755)
+
+    def pinned_cli_versions(self):
+        text = Path(__file__).with_name("check_all_demos.sh").read_text()
+        artillery = text.split("artillery@", 1)[1].split()[0]
+        mockoon = text.split("@mockoon/cli@", 1)[1].split(";", 1)[0].split()[0]
+        return artillery, mockoon
+
+    def test_terminal_artillery_rejects_older_caller_cli_versions(self):
+        artillery_pin, mockoon_pin = self.pinned_cli_versions()
+        cases = (
+            ("0.0.1", mockoon_pin, "artillery on the caller's PATH is not the pinned"),
+            (artillery_pin, "0.0.1", "mockoon-cli on the caller's PATH is not the pinned"),
+        )
+        for artillery_version, mockoon_version, expected in cases:
+            with tempfile.TemporaryDirectory() as directory:
+                self.write_cli(directory, "artillery", artillery_version)
+                self.write_cli(directory, "mockoon-cli", mockoon_version)
+                result = self.shell(f'''
+original_path={directory!r}
+check_terminal_artillery
+''')
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(expected, result.stderr)
+
+    def test_terminal_artillery_accepts_pinned_caller_cli_versions(self):
+        artillery_pin, mockoon_pin = self.pinned_cli_versions()
+        with tempfile.TemporaryDirectory() as directory:
+            self.write_cli(directory, "artillery", artillery_pin)
+            self.write_cli(directory, "mockoon-cli", mockoon_pin)
+            result = self.shell(f'''
+original_path={directory!r}
+check_terminal_artillery
+''')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_artillery_waits_for_its_own_backend_to_start(self):
         # Another server answers while this backend is still failing to bind.
         with tempfile.TemporaryDirectory() as directory:
