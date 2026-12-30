@@ -565,6 +565,50 @@ class CheckResultsTest(unittest.TestCase):
         self.assertEqual(rows[0][2], "SKIPPED: ")
         self.assertFalse(rows[0][3])
 
+    def test_jest_reports_suite_failure_when_assertions_passed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "jest.json"
+            report.write_text(json.dumps({"testResults": [{
+                "name": "backend-service.test.ts",
+                "status": "failed",
+                "message": "afterAll hook threw",
+                "assertionResults": [{
+                    "fullName": "starts the server",
+                    "status": "passed",
+                    "failureMessages": [],
+                }],
+            }]}), encoding="utf-8")
+            results = read_jest(report)
+            self.assertEqual(
+                [(result.name, result.status, result.message) for result in results],
+                [
+                    ("starts the server", "passed", ""),
+                    ("backend-service.test.ts", "failed", "afterAll hook threw"),
+                ],
+            )
+            _, problems = judge(results, [], [])
+            self.assertTrue(any("backend-service.test.ts" in problem for problem in problems))
+            self.assertTrue(any("afterAll hook threw" in problem for problem in problems))
+
+    def test_jest_keeps_a_normal_assertion_failure_without_a_suite_row(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "jest.json"
+            report.write_text(json.dumps({"testResults": [{
+                "name": "console.test.ts",
+                "status": "failed",
+                "message": "assertion failed",
+                "assertionResults": [{
+                    "fullName": "should fail on error",
+                    "status": "failed",
+                    "failureMessages": ["console.error"],
+                }],
+            }]}), encoding="utf-8")
+            results = read_jest(report)
+            self.assertEqual(
+                [(result.name, result.status, result.message) for result in results],
+                [("should fail on error", "failed", "console.error")],
+            )
+
 
 class HistoryTest(unittest.TestCase):
     def test_repeated_legacy_failures_keep_original_mode_and_prior_outcome(self):
