@@ -1,2 +1,2 @@
-rootProject.name = "testingtoolbox"
+rootProject.name = "junit-parameterized"
 
