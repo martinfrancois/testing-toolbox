@@ -20,8 +20,9 @@ minimumReleaseAgeIgnoreMissingTime: false
 # https://github.com/dependabot/dependabot-core/issues/15904 is fixed and the
 # dependency graph lists the packages from the second document. The cost:
 # pnpm no longer switches itself to the packageManager version in
-# package.json. CI installs that version with pnpm/action-setup, and locally
-# Corepack has to provide it.
+# package.json. CI installs that version with pnpm/action-setup. Locally,
+# install the packageManager version directly, or let
+# .github/scripts/check_all_demos.sh prepare it.
 pmOnFail: ignore
 
 # Remove these overrides when the parents accept patched versions. See #131.
