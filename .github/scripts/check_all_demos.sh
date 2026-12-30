@@ -588,12 +588,16 @@ prepare_docker() {
     fi
 
     local podman_socket=""
-    if [[ ! -S /var/run/docker.sock || ! -w /var/run/docker.sock ]] && command_exists podman; then
+    if ! system_docker_socket_ready && command_exists podman; then
         podman_socket="$(podman info --format '{{.Host.RemoteSocket.Path}}' 2>/dev/null || true)"
-        if [[ -n "$podman_socket" && -S "$podman_socket" ]]; then
+        if [[ -z "${DOCKER_HOST:-}" && -n "$podman_socket" && -S "$podman_socket" ]]; then
             export DOCKER_HOST="unix://$podman_socket"
         fi
     fi
+}
+
+system_docker_socket_ready() {
+    [[ -S /var/run/docker.sock && -w /var/run/docker.sock ]]
 }
 
 docker_ready() {
