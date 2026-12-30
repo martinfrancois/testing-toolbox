@@ -1,5 +1,9 @@
 # pumba Chaos Testing Docker containers
 
+## Requirements
+
+- Docker
+
 ## Documentation
 https://github.com/alexei-led/pumba
 
@@ -34,6 +38,7 @@ the ping target when internet is unavailable. Cleanup first makes a new run
 work even if a previous run was interrupted:
 
 ```bash
+./pumba/cleanup.sh
 chaos_network=$(docker network create --label testing-toolbox.pumba=presentation "toolbox-chaos-$(date +%s)-$$")
 docker run -d --label testing-toolbox.pumba=presentation --name target --network "$chaos_network" --pull=never alpine:3.25.1 sleep 3600
 docker run -it --rm --label testing-toolbox.pumba=presentation --name tryme --network "$chaos_network" --pull=never testing-toolbox/pumba-client:3.25.1 ping target
