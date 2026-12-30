@@ -1,0 +1,25 @@
+name: PR claim check
+
+# Every hour, flags a contributor's pull request that closes an issue its
+# author doesn't hold, or that another open pull request addresses. The logic
+# lives in martinfrancois/.github and only reads metadata.
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pr-claim-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    permissions:
+      issues: read
+      pull-requests: write
+    uses: martinfrancois/.github/.github/workflows/pr-claim-check.yml@853c5c1b02c4d99c7fe79b5705ca8d86fcee99c5 # v1.7.0
+    with:
+      delete-resolved: true

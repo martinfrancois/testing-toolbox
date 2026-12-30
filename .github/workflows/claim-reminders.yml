@@ -1,0 +1,25 @@
+name: Claim reminders
+
+# Reminds assignees without a pull request and releases quiet claims; see
+# "Solve an issue" in CONTRIBUTING.md. The logic lives in martinfrancois/.github.
+
+on:
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: claim-reminders
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    permissions:
+      issues: write
+      pull-requests: read
+    uses: martinfrancois/.github/.github/workflows/claim-reminders.yml@853c5c1b02c4d99c7fe79b5705ca8d86fcee99c5 # v1.7.0
+    with:
+      nudge-after-days: 14
+      unassign-after-days: 7
