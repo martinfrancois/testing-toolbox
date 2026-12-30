@@ -141,6 +141,8 @@ def judge(results, expect_fail, may_fail):
                 verdict = "passed (may fail)"
             elif result.status == "failed" and (not message_pattern or message_pattern.search(result.message)):
                 verdict = "failed on purpose, tolerated"
+            elif result.status == "skipped":
+                verdict = f"SKIPPED: {first_line(result.message)}"
             else:
                 verdict = f"failed for the wrong reason (expected /{message_pattern.pattern if message_pattern else '.*'}/): {first_line(result.message)}"
         elif result.status == "passed":
