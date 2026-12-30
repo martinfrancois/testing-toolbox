@@ -609,6 +609,25 @@ class CheckResultsTest(unittest.TestCase):
                 [("should fail on error", "failed", "console.error")],
             )
 
+    def test_missing_jest_and_artillery_results_fail_cleanly(self):
+        script = Path(__file__).with_name("check_results.py").resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            missing = root / "missing.json"
+            for fmt in ("jest", "artillery"):
+                summary = root / f"{fmt}-summary.md"
+                env = os.environ.copy()
+                env["GITHUB_STEP_SUMMARY"] = str(summary)
+                result = subprocess.run([
+                    "python3", str(script), "--format", fmt,
+                    "--path", str(missing), "--title", fmt,
+                ], env=env, capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertNotIn("FileNotFoundError", result.stderr)
+                self.assertIn("no test results were found", result.stdout)
+                self.assertIn("no test results were found", summary.read_text(encoding="utf-8"))
+
 
 class HistoryTest(unittest.TestCase):
     def test_repeated_legacy_failures_keep_original_mode_and_prior_outcome(self):
