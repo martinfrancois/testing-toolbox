@@ -547,6 +547,49 @@ run_pumba
             container_args = (Path(directory) / "container-args").read_text()
             self.assertEqual(container_args.count("--network\nexact-network-id\n"), 2)
 
+    def test_pumba_reports_unknown_qdisc_and_keeps_other_delay_errors_distinct(self):
+        for delay_error, expect_netem in (
+            ("Error: Specified qdisc kind is unknown.", True),
+            ("Error: container not found", False),
+        ):
+            with self.subTest(delay_error=delay_error):
+                with tempfile.TemporaryDirectory() as directory:
+                    result = self.shell(f'''
+export temp_root={directory!r}
+export DOCKER_CONTEXT=tcd
+docker_ready() {{ return 0; }}
+docker_socket_path() {{ echo /var/run/docker.sock; }}
+docker() {{
+    case "$1" in
+        logs) echo '64 bytes from target: time=1 ms' ;;
+        network)
+            if [[ "$2" == create ]]; then echo exact-network-id; fi
+            if [[ "$2" == ls ]]; then touch "$temp_root/cleanup-ran"; fi ;;
+        run)
+            case "$*" in
+                *gaiaadm/pumba*)
+                    # The cleanup before the demo already left a marker.
+                    rm -f "$temp_root/cleanup-ran"
+                    echo {delay_error!r} >&2
+                    return 1 ;;
+            esac ;;
+    esac
+    return 0
+}}
+export -f docker
+run_pumba
+''', shell="/bin/bash")
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("Pumba could not apply the network delay", result.stderr)
+                    self.assertTrue((Path(directory) / "cleanup-ran").exists())
+                    if expect_netem:
+                        self.assertIn("Specified qdisc kind is unknown", result.stderr)
+                        self.assertIn("Check netem support on the container host", result.stderr)
+                    else:
+                        self.assertNotIn("qdisc", result.stderr)
+                        self.assertNotIn("netem", result.stderr)
+                        self.assertNotIn("container not found", result.stderr)
+
     def test_pumba_cleanup_removes_only_selected_ids_and_can_repeat(self):
         cleanup = Path(__file__).resolve().parents[2] / "pumba/cleanup.sh"
         with tempfile.TemporaryDirectory() as directory:

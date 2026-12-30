@@ -28,6 +28,11 @@ the first command works. This also applies to Testcontainers/Docker Desktop's lo
 runtime: the Docker context connects your terminal to the runtime, and the
 mount connects Pumba to Docker inside that runtime.
 
+The delay also needs netem on the container host. A working Docker socket and
+ping replies do not establish that support. If the host kernel does not provide
+netem, `tc` reports `Specified qdisc kind is unknown` and Pumba cannot apply
+the delay. Check that the runtime's host supports netem before the talk.
+
 ## Offline presentation
 
 Run `.github/scripts/check_all_demos.sh --no-codex` from the repository root
