@@ -1320,15 +1320,26 @@ find_codex() {
     fi
 
     local candidate pnpm_bin
-    for candidate in \
-        "${HOME}/.local/bin/codex" \
-        "${HOME}/.codex/packages/standalone/current/bin/codex" \
-        "${HOME}/.volta/bin/codex" \
-        "${HOME}/Library/pnpm/codex" \
-        "${HOME}/.bun/bin/codex" \
-        /opt/homebrew/bin/codex \
-        /usr/local/bin/codex \
-        "${NVM_DIR:-${HOME}/.nvm}"/versions/node/*/bin/codex; do
+    local -a candidates=(
+        "${HOME}/.local/bin/codex"
+        "${HOME}/.codex/packages/standalone/current/bin/codex"
+        "${HOME}/.volta/bin/codex"
+    )
+    # pnpm 11 and 12 put global binaries in PNPM_HOME/bin. Older installs used PNPM_HOME itself.
+    if [[ -n "${PNPM_HOME:-}" ]]; then
+        candidates+=("${PNPM_HOME}/bin/codex" "${PNPM_HOME}/codex")
+    fi
+    candidates+=(
+        "${HOME}/Library/pnpm/bin/codex"
+        "${HOME}/Library/pnpm/codex"
+        "${XDG_DATA_HOME:-${HOME}/.local/share}/pnpm/bin/codex"
+        "${XDG_DATA_HOME:-${HOME}/.local/share}/pnpm/codex"
+        "${HOME}/.bun/bin/codex"
+        /opt/homebrew/bin/codex
+        /usr/local/bin/codex
+        "${NVM_DIR:-${HOME}/.nvm}"/versions/node/*/bin/codex
+    )
+    for candidate in "${candidates[@]}"; do
         if [[ -x "$candidate" ]]; then
             printf '%s\n' "$candidate"
             return
