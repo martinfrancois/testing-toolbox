@@ -1185,12 +1185,23 @@ run_pumba() {
     if [[ "$socket" == *podman* ]]; then
         pumba_options+=(--security-opt label=disable)
     fi
-    if [[ "$ok" == true ]] && ! docker run \
-        "${pumba_options[@]}" -v "$socket:/var/run/docker.sock" gaiaadm/pumba:1.6.0 \
-        netem --duration 15s --tc-image "$pumba_nettools_image" --pull-image=false \
-        delay --time 3000 "$client"; then
-        last_reason="Pumba could not apply the network delay"
-        ok=false
+    local delay_output="" delay_status=0
+    if [[ "$ok" == true ]]; then
+        delay_output="$(docker run \
+            "${pumba_options[@]}" -v "$socket:/var/run/docker.sock" gaiaadm/pumba:1.6.0 \
+            netem --duration 15s --tc-image "$pumba_nettools_image" --pull-image=false \
+            delay --time 3000 "$client" 2>&1)" || delay_status=$?
+        if [[ -n "$delay_output" ]]; then
+            printf '%s\n' "$delay_output"
+        fi
+        if [[ "$delay_status" -ne 0 ]]; then
+            if [[ "$delay_output" == *"qdisc kind is unknown"* ]]; then
+                last_reason="Pumba could not apply the network delay: ${delay_output}. Check netem support on the container host."
+            else
+                last_reason="Pumba could not apply the network delay"
+            fi
+            ok=false
+        fi
     fi
     if [[ "$client_created" == true ]]; then
         docker logs "$client" >"$log" 2>&1 || true
