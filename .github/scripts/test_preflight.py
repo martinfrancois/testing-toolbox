@@ -1004,6 +1004,124 @@ class CheckResultsTest(unittest.TestCase):
             self.assertIn("passed", cells[2])
             self.assertIn(row, result.stdout.decode())
 
+    def write_gradle_stub(self, demo, body):
+        launcher = demo / "gradlew"
+        launcher.write_text("#!/bin/sh\n" + body)
+        launcher.chmod(0o755)
+
+    def run_gradle_tests(self, demo):
+        script = Path(__file__).with_name("run_gradle_tests.sh").resolve()
+        env = os.environ.copy()
+        env["GRADLE_MAVEN_RETRY_ATTEMPTS"] = "3"
+        env["GRADLE_MAVEN_RETRY_DELAY"] = "0"
+        env["GRADLE_TEST_LOG"] = "gradle-test.log"
+        return subprocess.run(
+            ["bash", str(script)],
+            cwd=demo,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def check_gradle_results(self, demo, expect_fail=""):
+        script = Path(__file__).with_name("check_results.py").resolve()
+        summary = demo / "summary.md"
+        env = os.environ.copy()
+        env["GRADLE_TEST_LOG"] = "gradle-test.log"
+        env["GITHUB_STEP_SUMMARY"] = str(summary)
+        if expect_fail:
+            env["CHECK_EXPECT_FAIL"] = expect_fail
+        else:
+            env.pop("CHECK_EXPECT_FAIL", None)
+        result = subprocess.run(
+            ["python3", str(script), "--format", "gradle", "--path", "build/test-results/test",
+             "--title", "demo"],
+            cwd=demo,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        return result, summary.read_text(encoding="utf-8") if summary.exists() else ""
+
+    def test_transient_maven_429_is_retried_and_then_runs_the_tests(self):
+        with tempfile.TemporaryDirectory() as directory:
+            demo = Path(directory)
+            self.write_gradle_stub(demo, '''
+count_file=attempts
+count=0
+[ -f "$count_file" ] && count=$(cat "$count_file")
+count=$((count + 1))
+echo "$count" > "$count_file"
+if [ "$count" -eq 1 ]; then
+  echo "Could not GET 'https://repo.maven.apache.org/maven2/org/instancio/instancio-core/6.2.2/instancio-core-6.2.2.pom'. Received status code 429 from server: Too Many Requests"
+  exit 1
+fi
+mkdir -p build/test-results/test
+cat > build/test-results/test/TEST-demo.xml <<'EOF'
+<testsuite><testcase classname="demo.Sample" name="passes"/></testsuite>
+EOF
+exit 0
+''')
+            run = self.run_gradle_tests(demo)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertEqual((demo / "attempts").read_text().strip(), "2")
+            checked, summary = self.check_gradle_results(demo)
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+            self.assertIn("demo.Sample.passes", summary)
+
+    def test_persistent_maven_429_still_fails_and_stays_in_the_summary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            demo = Path(directory)
+            self.write_gradle_stub(demo, '''
+count_file=attempts
+count=0
+[ -f "$count_file" ] && count=$(cat "$count_file")
+count=$((count + 1))
+echo "$count" > "$count_file"
+echo "* What went wrong:"
+echo "Could not resolve all files for configuration ':testCompileClasspath'."
+echo "Could not GET 'https://repo.maven.apache.org/maven2/redis/clients/jedis/8.1.0/jedis-8.1.0.pom'. Received status code 429 from server: Too Many Requests"
+exit 1
+''')
+            run = self.run_gradle_tests(demo)
+            self.assertNotEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertEqual((demo / "attempts").read_text().strip(), "3")
+            checked, summary = self.check_gradle_results(demo)
+            self.assertNotEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+            self.assertIn("429", summary)
+            self.assertIn("Too Many Requests", summary)
+            self.assertIn("no test results were found", summary)
+
+    def test_failed_gradle_test_is_not_retried_and_stays_failed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            demo = Path(directory)
+            self.write_gradle_stub(demo, '''
+count_file=attempts
+count=0
+[ -f "$count_file" ] && count=$(cat "$count_file")
+count=$((count + 1))
+echo "$count" > "$count_file"
+mkdir -p build/test-results/test
+cat > build/test-results/test/TEST-demo.xml <<'EOF'
+<testsuite><testcase classname="demo.Sample" name="fails"><failure message="boom">boom</failure></testcase></testsuite>
+EOF
+echo "1 test failed"
+exit 1
+''')
+            run = self.run_gradle_tests(demo)
+            self.assertNotEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertEqual((demo / "attempts").read_text().strip(), "1")
+            checked, summary = self.check_gradle_results(demo)
+            self.assertNotEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+            self.assertIn("FAILED", summary)
+
+            expected, expected_summary = self.check_gradle_results(
+                demo, expect_fail="demo.Sample.fails::boom")
+            self.assertEqual(expected.returncode, 0, expected.stdout + expected.stderr)
+            self.assertIn("fails on purpose, as expected", expected_summary)
+
 
 class HistoryTest(unittest.TestCase):
     def test_repeated_legacy_failures_keep_original_mode_and_prior_outcome(self):
