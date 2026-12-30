@@ -550,9 +550,10 @@ prepare_docker() {
 
     if docker info >/dev/null 2>&1; then
         # Prefer the working active context before probing alternatives.
-        local active_context
-        active_context="$(docker context show)"
+        # A caller that already set DOCKER_HOST does not need a context lookup.
         if [[ -z "${DOCKER_HOST:-}" ]]; then
+            local active_context
+            active_context="$(docker context show)"
             export DOCKER_HOST="$(docker context inspect "$active_context" --format '{{.Endpoints.docker.Host}}')"
             if [[ "$active_context" == colima || "$active_context" == colima-* ]]; then
                 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
