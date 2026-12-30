@@ -3,6 +3,7 @@
 ## Requirements
 
 - Node.js v26 LTS
+- pnpm
 
 ## Documentation
 
