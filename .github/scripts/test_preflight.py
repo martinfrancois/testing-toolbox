@@ -405,6 +405,9 @@ repo_root="$fixture"
 temp_root="$fixture"
 prepare_ffmpeg() { :; }
 pnpm() {
+    if [[ "${1:-}" == exec && "${2:-}" == tsc ]]; then
+        return 0
+    fi
     printf 'WDIO_HEADLESS=%s\n' "${WDIO_HEADLESS-unset}"
     echo "Simulated launcher failure" >&2
     return 126
@@ -417,6 +420,54 @@ run_webdriverio
             self.assertIn("no test results were found", result.stdout)
             self.assertNotIn("WebDriverIO history run 2", result.stdout)
             self.assertFalse(list(raw.glob("*-result.json")))
+
+    def test_webdriverio_typecheck_failure_stops_online_and_offline(self):
+        script = Path(__file__).with_name("check_all_demos.sh").resolve()
+        repo = script.parents[2]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "webdriverio").mkdir()
+            for mode, repo_root in (("online", root), ("offline", repo)):
+                log = root / f"{mode}-pnpm.log"
+                result = subprocess.run([
+                    "bash", "-c", '''
+preflight_script="$1"
+mode="$2"
+fixture="$3"
+checkout="$4"
+log="$5"
+set --
+source "$preflight_script"
+temp_root="$fixture"
+pnpm() {
+    printf '%s\\n' "$*" >>"$log"
+    if [[ "${1:-}" == exec && "${2:-}" == tsc ]]; then
+        echo 'webdriverio type error' >&2
+        return 2
+    fi
+    echo 'browser launch' >&2
+    return 99
+}
+java() { :; }
+python3() { :; }
+ffmpeg() { return 0; }
+prepare_ffmpeg() { :; }
+if [[ "$mode" == offline ]]; then
+    offline=true
+    repo_root="$checkout"
+else
+    offline=false
+    repo_root="$fixture"
+fi
+run_webdriverio
+''', "test-preflight", str(script), mode, str(root), str(repo), str(log),
+                ], capture_output=True, text=True, timeout=30)
+                output = result.stdout + result.stderr
+                self.assertNotEqual(result.returncode, 0, output)
+                self.assertIn("WebdriverIO type checking failed", result.stderr)
+                self.assertEqual(log.read_text().splitlines(), ["exec tsc"])
+                self.assertNotIn("browser launch", output)
+                self.assertNotIn("WebDriverIO history run", output)
 
 
 class CheckResultsTest(unittest.TestCase):

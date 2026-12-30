@@ -819,10 +819,22 @@ prepare_ffmpeg() {
     "${FFMPEG_PATH:-ffmpeg}" -version >/dev/null 2>&1
 }
 
+check_webdriverio_types() {
+    # WebdriverIO strips types without checking them. CI runs the same command.
+    # Type checking uses the installed compiler and does not need the network.
+    (cd "$repo_root/webdriverio" && pnpm exec tsc) || {
+        reason "WebdriverIO type checking failed"
+        return 1
+    }
+}
+
 run_webdriverio() {
     local report_dir="$repo_root/webdriverio/allure-report"
     local report="$report_dir/index.html"
     if [[ "$offline" == true ]]; then
+        if command_exists pnpm; then
+            check_webdriverio_types || return
+        fi
         if [[ ! -s "$report" ]] || ! verify_flaky_report "$report_dir"; then
             report_dir="$repo_root/webdriverio/allure-report-reference"
             report="$report_dir/index.html"
@@ -840,6 +852,7 @@ run_webdriverio() {
         reason "pnpm, Java, or python3 is unavailable"
         return
     fi
+    check_webdriverio_types || return
 
     if ! prepare_ffmpeg; then
         reason "install FFmpeg for the WebdriverIO video reporter or set FFMPEG_PATH to its executable"
