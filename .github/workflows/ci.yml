@@ -322,12 +322,16 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        # The README gives the commands for both directories.
+        directory: [artillery, .]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: artillery
+        working-directory: ${{ matrix.directory }}
         shell: bash
+    env:
+      DEMO: ${{ matrix.directory == '.' && 'artillery/' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -349,7 +353,7 @@ jobs:
           exit $LASTEXITCODE
       - name: Start the sample backend
         run: |
-          mockoon-cli start --data backend/mockoon.json --disable-log-to-file &
+          mockoon-cli start --data "${DEMO}backend/mockoon.json" --disable-log-to-file &
           for _ in $(seq 1 30); do curl -sf http://localhost:3000/posts > /dev/null && break; sleep 1; done
           curl -sf http://localhost:3000/posts > /dev/null
       # Same scenarios as the talk with the load phases replaced by one short phase, so the
@@ -357,15 +361,15 @@ jobs:
       # breached live, so the exit codes are ignored and the checker looks at the requests
       # and responses instead.
       - name: Run simple.yml
-        run: artillery run --overrides '{"config":{"phases":[{"duration":5,"arrivalRate":5}]}}' --output simple-report.json simple.yml
+        run: artillery run --overrides '{"config":{"phases":[{"duration":5,"arrivalRate":5}]}}' --output simple-report.json "${DEMO}simple.yml"
         continue-on-error: true
       - name: Run complex.yml
-        run: artillery run --overrides '{"config":{"phases":[{"duration":10,"arrivalRate":2}]}}' --output complex-report.json complex.yml
+        run: artillery run --overrides '{"config":{"phases":[{"duration":10,"arrivalRate":2}]}}' --output complex-report.json "${DEMO}complex.yml"
         continue-on-error: true
       - name: Check the results
         run: |
-          python ../.github/scripts/check_results.py --format artillery --path simple-report.json --title 'artillery simple.yml'
-          python ../.github/scripts/check_results.py --format artillery --path complex-report.json --title 'artillery complex.yml'
+          python "${GITHUB_WORKSPACE}/.github/scripts/check_results.py" --format artillery --path simple-report.json --title "artillery ${DEMO}simple.yml"
+          python "${GITHUB_WORKSPACE}/.github/scripts/check_results.py" --format artillery --path complex-report.json --title "artillery ${DEMO}complex.yml"
 
   pumba:
     runs-on: ubuntu-latest
