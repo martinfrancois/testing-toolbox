@@ -235,14 +235,31 @@ bootstrap_nvm() {
 }
 
 bootstrap_pnpm() {
-    local expected prefix candidate
-    expected="$(node -p "require('./webdriverio/package.json').packageManager.split('@')[1]")"
+    local expected prefix candidate pnpm_home pnpm_bin
+    if ! command_exists node; then
+        setup_problem "node is unavailable, so the pinned pnpm version cannot be selected"
+        return
+    fi
+    expected="$(node -e 'const fs = require("fs"); const pkg = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); const version = String(pkg.packageManager || "").split("@")[1] || ""; if (!version) process.exit(1); process.stdout.write(version);' "$repo_root/webdriverio/package.json" 2>/dev/null || true)"
+    if [[ -z "$expected" ]]; then
+        setup_problem "the pinned pnpm version could not be read from webdriverio/package.json"
+        return
+    fi
     # nvm can leave Homebrew ahead of its existing bin entry in PATH. Select
     # the CLI installed beside Node before considering an older global launcher.
-    prefix="$(npm prefix --global 2>/dev/null)"
-    for candidate in "$prefix/bin/pnpm" "${PNPM_HOME:-${HOME}/Library/pnpm}/pnpm"; do
-        if [[ -x "$candidate" && "$("$candidate" --version 2>/dev/null)" == "$expected" ]]; then
-            export PATH="$(dirname "$candidate"):$PATH"
+    prefix="$(npm prefix --global 2>/dev/null || true)"
+    if [[ -n "${PNPM_HOME:-}" ]]; then
+        pnpm_home="$PNPM_HOME"
+    elif [[ "$(uname -s)" == Darwin ]]; then
+        pnpm_home="$HOME/Library/pnpm"
+    else
+        pnpm_home="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
+    fi
+    for candidate in "$prefix/bin/pnpm" "$pnpm_home/bin/pnpm" "$pnpm_home/pnpm"; do
+        if [[ -n "$prefix" || "$candidate" != "$prefix/bin/pnpm" ]] &&
+            [[ -x "$candidate" && "$("$candidate" --version 2>/dev/null)" == "$expected" ]]; then
+            pnpm_bin="$(dirname "$candidate")"
+            export PATH="$pnpm_bin:$PATH"
             hash -r
             break
         fi
@@ -263,8 +280,12 @@ bootstrap_pnpm() {
         setup_problem "npm could not install pnpm $expected"
         return
     fi
-    export PATH="$(npm prefix --global)/bin:$PATH"
-    hash -r
+    prefix="$(npm prefix --global 2>/dev/null || true)"
+    if [[ -n "$prefix" ]]; then
+        pnpm_bin="$prefix/bin"
+        export PATH="$pnpm_bin:$PATH"
+        hash -r
+    fi
     if [[ "$(pnpm --version)" != "$expected" ]]; then
         setup_problem "pnpm $expected could not be activated"
     else
