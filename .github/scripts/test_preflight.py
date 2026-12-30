@@ -490,6 +490,87 @@ prepare_artillery_tools
             self.assertEqual(args[:3], ["add", "-g", "--ignore-scripts"])
             self.assertEqual({arg.rsplit("@", 1)[0] for arg in args[3:]}, {"artillery", "@mockoon/cli"})
 
+    def test_webdriverio_test_script_is_fail_safe_without_a_posix_shell(self):
+        source = Path(__file__).resolve().parents[2] / "webdriverio"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("run-tests.mjs", "copy-allure-history.mjs"):
+                (root / name).write_text((source / name).read_text(encoding="utf-8"), encoding="utf-8")
+            bindir = root / "bin"
+            bindir.mkdir()
+            pnpm = bindir / "pnpm"
+            pnpm.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"$PWD/pnpm-calls\"\n"
+                "case \"$*\" in\n"
+                "  'run clean:allure-results') exit \"${CLEAN_STATUS:-0}\" ;;\n"
+                "  'run test:without-report')\n"
+                "    printf 'WDIO_HEADLESS=%s\\nALLURE_BUILD_OFFSET=%s\\n' \"${WDIO_HEADLESS-}\" \"${ALLURE_BUILD_OFFSET-}\" > \"$PWD/test-env\"\n"
+                "    exit \"${TEST_STATUS:-0}\" ;;\n"
+                "  'run generate:allure-report')\n"
+                "    touch \"$PWD/report-generated\"\n"
+                "    exit \"${REPORT_STATUS:-0}\" ;;\n"
+                "esac\n"
+                "exit 1\n",
+                encoding="utf-8",
+            )
+            pnpm.chmod(0o755)
+
+            def run_tests(**extra):
+                env = os.environ.copy()
+                env["PATH"] = f"{bindir}:{env['PATH']}"
+                env.update(extra)
+                return subprocess.run(
+                    ["node", "run-tests.mjs"],
+                    cwd=root,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+
+            failed_clean = run_tests(CLEAN_STATUS="1")
+            self.assertNotEqual(failed_clean.returncode, 0, failed_clean.stdout + failed_clean.stderr)
+            self.assertEqual((root / "pnpm-calls").read_text(encoding="utf-8").splitlines(),
+                             ["run clean:allure-results"])
+            self.assertFalse((root / "report-generated").exists())
+
+            (root / "pnpm-calls").unlink()
+            history = root / "allure-report" / "history"
+            history.mkdir(parents=True)
+            (history / "history.json").write_text("{}", encoding="utf-8")
+            failed_tests = run_tests(
+                TEST_STATUS="1",
+                WDIO_HEADLESS="true",
+                ALLURE_BUILD_OFFSET="4",
+            )
+            self.assertEqual(failed_tests.returncode, 0, failed_tests.stdout + failed_tests.stderr)
+            self.assertTrue((root / "report-generated").exists())
+            self.assertEqual((root / "_results_" / "allure-raw" / "history" / "history.json").read_text(encoding="utf-8"), "{}")
+            self.assertEqual(
+                (root / "test-env").read_text(encoding="utf-8").splitlines(),
+                ["WDIO_HEADLESS=true", "ALLURE_BUILD_OFFSET=4"],
+            )
+
+            (root / "report-generated").unlink()
+            failed_report = run_tests(REPORT_STATUS="1")
+            self.assertNotEqual(failed_report.returncode, 0, failed_report.stdout + failed_report.stderr)
+
+            missing = root / "fresh"
+            missing.mkdir()
+            for name in ("run-tests.mjs", "copy-allure-history.mjs"):
+                (missing / name).write_text((source / name).read_text(encoding="utf-8"), encoding="utf-8")
+            fresh = subprocess.run(
+                ["node", "run-tests.mjs"],
+                cwd=missing,
+                env={**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"},
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(fresh.returncode, 0, fresh.stdout + fresh.stderr)
+            self.assertTrue((missing / "report-generated").exists())
+
     def test_prepare_docker_keeps_a_working_host_without_querying_context(self):
         with tempfile.TemporaryDirectory() as directory:
             bindir = Path(directory) / "bin"

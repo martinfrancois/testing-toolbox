@@ -13,18 +13,17 @@
     "@wdio/spec-reporter": "10.2.0",
     "@wdio/video-reporter": "10.2.0",
     "allure-commandline": "2.46.2",
-    "cpy-cli": "7.0.0",
     "expect-webdriverio": "8.1.0",
     "rimraf": "6.1.6",
     "typescript": "7.1.2",
     "webdriverio": "10.2.0"
   },
   "scripts": {
-    "test": "pnpm run clean:allure-results && pnpm run test:without-report ; pnpm run copy:allure-history ; pnpm run generate:allure-report",
+    "test": "node run-tests.mjs",
     "report": "allure open",
     "test:without-report": "wdio run ./wdio.conf.ts",
     "clean:allure-results": "rimraf _results_/allure-raw",
-    "copy:allure-history": "cpy 'allure-report/history/**' _results_/allure-raw/history",
+    "copy:allure-history": "node copy-allure-history.mjs",
     "generate:allure-report": "node write-allure-executor.mjs && allure generate --clean _results_/allure-raw"
   }
 }
