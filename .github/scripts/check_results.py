@@ -63,10 +63,15 @@ def read_jest(path):
             status = "passed" if suite.get("status") == "passed" else "failed"
             results.append(Result(suite.get("name", "?"), status, suite.get("message", "")))
             continue
+        assertion_failed = False
         for case in cases:
             status = {"passed": "passed", "failed": "failed"}.get(case.get("status"), "skipped")
+            assertion_failed = assertion_failed or status == "failed"
             results.append(Result(case.get("fullName") or case.get("title"), status,
                                   "\n".join(case.get("failureMessages", []))))
+        # A hook such as afterAll can fail the suite after every assertion passed.
+        if suite.get("status") != "passed" and not assertion_failed:
+            results.append(Result(suite.get("name", "?"), "failed", suite.get("message", "")))
     return results
 
 
