@@ -28,6 +28,21 @@ class PreflightTest(unittest.TestCase):
             failures = [result for result in read_artillery(report) if result.status == "failed"]
             self.assertEqual(len(failures), 1)
 
+    def test_cached_sdkman_temurin_returns_every_match_newest_first(self):
+        with tempfile.TemporaryDirectory() as directory:
+            java = Path(directory) / "candidates" / "java"
+            for name in ("25.0.1-tem", "25.0.2-tem", "25.0.2.1-tem", "25.0.10-tem", "21.0.9-tem"):
+                (java / name).mkdir(parents=True)
+            result = self.shell(f"cached_sdkman_temurin {str(directory)!r} 25")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                result.stdout.splitlines(),
+                ["25.0.10-tem", "25.0.2.1-tem", "25.0.2-tem", "25.0.1-tem"],
+            )
+            missing = self.shell(f"cached_sdkman_temurin {str(directory)!r} 17")
+            self.assertEqual(missing.returncode, 1)
+            self.assertEqual(missing.stdout, "")
+
     def test_gradle_launcher_failure_cannot_reuse_results(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

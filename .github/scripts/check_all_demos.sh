@@ -299,15 +299,17 @@ sdkman_command() {
 
 cached_sdkman_temurin() {
     local sdkman_dir="$1" java_expected="$2" candidate
+    local -a candidates=()
     for candidate in \
         "$sdkman_dir"/candidates/java/"$java_expected"-tem \
         "$sdkman_dir"/candidates/java/"$java_expected".*-tem; do
         if [[ -d "$candidate" ]]; then
-            basename "$candidate"
-            return
+            candidates+=("$(basename "$candidate")")
         fi
     done
-    return 1
+    ((${#candidates[@]})) || return 1
+    # Newest first, including 25.0.10 ahead of 25.0.2. The keys work with BSD and GNU sort.
+    printf '%s\n' "${candidates[@]}" | sort -t. -k1,1nr -k2,2nr -k3,3nr -k4,4nr
 }
 
 available_sdkman_temurin() {
