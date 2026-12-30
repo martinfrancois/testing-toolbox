@@ -687,11 +687,10 @@ prepare_artillery_tools() {
     fi
 }
 
-check_terminal_artillery() (
-    restore_original_environment
-    artillery --version && mockoon-cli --version || \
+check_terminal_artillery() {
+    ( restore_original_environment && artillery --version && mockoon-cli --version ) || \
         reason "artillery or mockoon-cli is unavailable on the caller's PATH; run pnpm setup and reopen the terminal"
-)
+}
 
 run_java_demo() {
     local demo="$1" expect_fail="${2:-}" may_fail="${3:-}"
