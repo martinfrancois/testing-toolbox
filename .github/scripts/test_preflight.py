@@ -228,6 +228,62 @@ bootstrap_pnpm
             ], capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_bootstrap_pnpm_finds_linux_pnpm_home_bin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pnpm_home = root / "pnpm-home"
+            (pnpm_home / "bin").mkdir(parents=True)
+            cli = pnpm_home / "bin" / "pnpm"
+            cli.write_text("#!/bin/sh\necho 12.30.1\n")
+            cli.chmod(0o755)
+            old = root / "old"
+            old.mkdir()
+            old_cli = old / "pnpm"
+            old_cli.write_text("#!/bin/sh\necho 10.0.0\n")
+            old_cli.chmod(0o755)
+            result = self.shell(f'''
+offline=true
+export PNPM_HOME={str(pnpm_home)!r}
+export PATH={str(old)!r}:"$PATH"
+node() {{ printf '12.30.1\\n'; }}
+npm() {{ printf '%s\\n' {str(root / "missing-prefix")!r}; }}
+bootstrap_pnpm
+[[ ${{#setup_problems[@]}} -eq 0 ]] && [[ "$(command -v pnpm)" == "$PNPM_HOME/bin/pnpm" ]]
+''')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_bootstrap_pnpm_reads_pinned_version_outside_repo_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            prefix = root / "prefix"
+            (prefix / "bin").mkdir(parents=True)
+            cli = prefix / "bin" / "pnpm"
+            cli.write_text("#!/bin/sh\necho 12.30.1\n")
+            cli.chmod(0o755)
+            outside = root / "outside"
+            outside.mkdir()
+            result = self.shell(f'''
+offline=true
+cd {str(outside)!r}
+node() {{ [[ "${{@: -1}}" == "$repo_root/webdriverio/package.json" ]] && printf '12.30.1\\n'; }}
+npm() {{ printf '%s\\n' {str(prefix)!r}; }}
+bootstrap_pnpm
+[[ ${{#setup_problems[@]}} -eq 0 ]] && [[ "$(pnpm --version)" == 12.30.1 ]]
+''')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_bootstrap_pnpm_requires_node(self):
+        result = self.shell('''
+offline=true
+command_exists() { [[ "$1" != node ]] && command -v "$1" >/dev/null 2>&1; }
+npm() { printf 'npm should not run\\n' >&2; return 99; }
+bootstrap_pnpm
+printf '%s\\n' "${setup_problems[@]}"
+[[ ${#setup_problems[@]} -eq 1 ]]
+''')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("node is unavailable", result.stdout)
+
     def test_nvm_bin_precedes_an_existing_earlier_runtime(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
