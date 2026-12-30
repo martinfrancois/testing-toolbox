@@ -335,6 +335,62 @@ prepare_artillery_tools
             self.assertEqual(args[:3], ["add", "-g", "--ignore-scripts"])
             self.assertEqual({arg.rsplit("@", 1)[0] for arg in args[3:]}, {"artillery", "@mockoon/cli"})
 
+    def test_prepare_docker_keeps_a_working_host_without_querying_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bindir = Path(directory) / "bin"
+            bindir.mkdir()
+            docker = bindir / "docker"
+            docker.write_text(
+                "#!/bin/sh\n"
+                "if [ \"$1\" = info ]; then\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [ \"$1\" = context ]; then\n"
+                "  echo \"Error: unrecognized command \\`podman context $2\\`\" >&2\n"
+                "  exit 125\n"
+                "fi\n"
+                "exit 1\n"
+            )
+            docker.chmod(0o755)
+            host = "unix:///tmp/example-podman.sock"
+            result = self.shell(f'''
+export PATH={str(bindir)!r}:$PATH
+export DOCKER_HOST={host!r}
+prepare_docker
+printf 'HOST=%s\\n' "$DOCKER_HOST"
+docker_socket_path
+''')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [f"HOST={host}", "/tmp/example-podman.sock"])
+            self.assertNotIn("context", result.stderr)
+            self.assertNotIn("unrecognized command", result.stderr)
+
+            discovery = bindir / "docker"
+            discovery.write_text(
+                "#!/bin/sh\n"
+                "if [ \"$1\" = info ]; then\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [ \"$1\" = context ] && [ \"$2\" = show ]; then\n"
+                "  echo default\n"
+                "  exit 0\n"
+                "fi\n"
+                "if [ \"$1\" = context ] && [ \"$2\" = inspect ]; then\n"
+                "  echo unix:///tmp/discovered-docker.sock\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 1\n"
+            )
+            discovery.chmod(0o755)
+            discovered = self.shell(f'''
+export PATH={str(bindir)!r}:$PATH
+unset DOCKER_HOST
+prepare_docker
+printf '%s\\n' "$DOCKER_HOST"
+''')
+            self.assertEqual(discovered.returncode, 0, discovered.stdout + discovered.stderr)
+            self.assertEqual(discovered.stdout.strip(), "unix:///tmp/discovered-docker.sock")
+
     def test_prepare_docker_keeps_an_existing_host_when_podman_has_a_socket(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
