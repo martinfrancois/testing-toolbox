@@ -33,7 +33,7 @@ pmOnFail: ignore
 
 # Remove these overrides when the parents accept patched versions. See #131.
 overrides:
-  'glob@>=10 <14.0.6': 15.0.10
+  'glob@>=10 <14.0.6': 15.0.14
   'minimatch@>=7 <11.0.8': 11.0.31
 minimumReleaseAgeExclude:
   # GHSA-69rp-mmxg-f33g (CVE-2026-162208), GHSA-p9q2-3w37-w9wr (CVE-2026-162207),
