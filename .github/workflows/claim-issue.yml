@@ -14,7 +14,7 @@ jobs:
     permissions:
       issues: write
       pull-requests: read
-    uses: martinfrancois/.github/.github/workflows/claim-issue.yml@853c5c1b02c4d99c7fe79b5705ca8d86fcee99c5 # v1.7.0
+    uses: martinfrancois/.github/.github/workflows/claim-issue.yml@d42479be5ffdb53c63013c5be70ce7750522f274 # v1.9.0
     with:
       max-open-claims: 3
 
@@ -24,7 +24,7 @@ jobs:
     permissions:
       issues: read
       pull-requests: write
-    uses: martinfrancois/.github/.github/workflows/pr-claim-check.yml@853c5c1b02c4d99c7fe79b5705ca8d86fcee99c5 # v1.7.0
+    uses: martinfrancois/.github/.github/workflows/pr-claim-check.yml@d42479be5ffdb53c63013c5be70ce7750522f274 # v1.9.0
     with:
       cleanup-only: true
       delete-resolved: true
