@@ -27,7 +27,7 @@ pmOnFail: ignore
 
 # Remove these overrides when the parents accept patched versions. See #131.
 overrides:
-  'glob@>=10 <14.0.6': 15.0.10
+  'glob@>=10 <14.0.6': 15.0.20
   'minimatch@>=7 <11.0.8': 11.0.31
   'css-what@6': 8.1.0
   'encoding-sniffer@0.2': 1.0.2
@@ -37,3 +37,8 @@ minimumReleaseAgeExclude:
   # and requires @isaacs/nonrecursive-glob-match 1.1.14. Remove these entries on 2027-01-06.
   - minimatch@11.0.31
   - '@isaacs/nonrecursive-glob-match@1.1.14'
+  # GHSA-w4g8-mp59-hhc3 (CVE-2026-162268) and GHSA-c239-qjhw-c3qg: glob 15.0.20 fixes
+  # ignore/childrenIgnored and includeChildMatches bypasses and requires path-scurry 4.1.8.
+  # Remove these entries on 2027-01-06.
+  - glob@15.0.20
+  - path-scurry@4.1.8
