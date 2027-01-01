@@ -709,8 +709,8 @@ packages:
     resolution: {integrity: sha512-wImrqv7chp4VYO6wZMozLWHUwEun6R3WvN4Q4R6xQVwP/9cOzCmpYzDXBFRgUcPoAiq1TEf5uNIM21g9umM0YA==}
     engines: {node: '>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1'}
 
-  '@zip.js/zip.js@2.28.2':
-    resolution: {integrity: sha512-UhhqfoWQep6vdUqmZlgJPFPFarWqXGjLTI5vp5Hw0+AuujvV7pnHvcl0WtAfOsYAr2ZtTt7F/j37VuFyZt+NFQ==}
+  '@zip.js/zip.js@2.29.0':
+    resolution: {integrity: sha512-RAgCRMFlqMW7punSG6UsDxlBQePfIlFR6dKLyVUS/TsLT0cO15Zjhl2HRL4g6Ca/580/QCGB4S5mvEsrVX+KHg==}
     engines: {bun: '>=0.7.0', deno: '>=1.0.0', node: '>=18.0.0'}
 
   abort-controller@3.0.0:
@@ -2349,7 +2349,7 @@ snapshots:
       - webdriverio
       - yauzl
 
-  '@zip.js/zip.js@2.28.2': {}
+  '@zip.js/zip.js@2.29.0': {}
 
   abort-controller@3.0.0:
     dependencies:
@@ -2623,7 +2623,7 @@ snapshots:
   edgedriver@8.0.0(@wdio/logger@10.2.0):
     dependencies:
       '@wdio/logger': 10.2.0
-      '@zip.js/zip.js': 2.28.2
+      '@zip.js/zip.js': 2.29.0
       decamelize: 6.0.1
       undici: 8.14.1
 
@@ -2746,7 +2746,7 @@ snapshots:
   geckodriver@8.0.0(@wdio/logger@10.2.0):
     dependencies:
       '@wdio/logger': 10.2.0
-      '@zip.js/zip.js': 2.28.2
+      '@zip.js/zip.js': 2.29.0
       decamelize: 6.0.1
       modern-tar: 0.8.7
       undici: 8.14.1
